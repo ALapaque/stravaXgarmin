@@ -152,6 +152,8 @@ export function useZones() {
       const r = await useHealth().track('garmin.runZones', () => $fetch<WatchRunZonesReply>(`/api/garmin/zones/${a.garminId}`, ONCE), (x) => HEALTH_INFO.watchRunZones(x.zones))
       if (!r.zones) return void fail(key)
       keep(key, r.zones)
+      // Une marche peut porter d'autres zones que la course à pied : elle ne renseigne pas sur celles du coureur
+      if (a.walk) return
       // Sans zones lues dans le compte, celles de la course la plus récente en tiennent lieu
       const old = accounts.value?.garmin
       if (!old?.floors || (old.runAt && a.startedAt >= old.runAt)) {
@@ -186,6 +188,7 @@ export function useZones() {
         return void fail(key)
       }
       keep(key, r.zones)
+      if (a.walk) return
       // Les seuils du compte suivent la course la plus récente lue (une vieille course porte d'anciens seuils)
       const fresh = !old?.floors || a.startedAt >= old.runAt
       accounts.value = {
@@ -267,7 +270,8 @@ export function useZones() {
       view,
       forRun: Boolean(a),
       runs: { garmin: run('garmin'), strava: run('strava') },
-      accounts: known.value,
+      // Une marche garde les zones que la montre lui a données : jamais relue avec celles de la course à pied
+      accounts: a?.walk && known.value.garmin ? { ...known.value, garmin: { ...known.value.garmin, live: false } } : known.value,
       hrMax: settings.value.hrMax,
       estimated: estimateHrMax(activities.value),
     })

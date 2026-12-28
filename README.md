@@ -58,6 +58,7 @@ Pas de base de données : les connexions Strava, Garmin et IA sont chiffrées da
 | `/objectif` | Objectif course : compte à rebours et temps prédit. |
 | `/activites/:id` | Une course : tours (pensée pour le tapis), cardio par zones (celles de la montre Garmin, sinon du compte Strava, avec le temps par zone compté à la source ; une course d'avant un changement de réglage de la montre est relue avec les zones d'aujourd'hui, un bouton ramène à celles du jour), prévu contre réalisé, carte si GPS, débrief. |
 | `/activites/:id/debrief` | **Débrief** (écran de concentration, sans barre du bas) : issue, ressenti, note, titre, analyse, publication sur Strava. |
+| `/marches/:id` | Une marche ou une randonnée (Strava : `Walk`, `Hike`) : carte, distance, durée, vitesse, dénivelé, cardio. Visible dans le Journal, absente de tous les chiffres de course. |
 | `/notifications` | Centre de notifications (la cloche). |
 | `/reglages` | Réglages, par l'avatar : Comptes, Titres et publication, Coureur, Notifications, Apparence, À propos (quoi de neuf, version, quitter la démo). |
 | `/reglages/comptes` | Strava, Garmin (et « Renommer aussi sur Garmin »), IA, synchro à la demande, accès à l'état des connexions. |
@@ -88,6 +89,7 @@ La logique pure vit dans `shared/utils/` (partagée navigateur et serveur) et a 
 | `planmatch.ts`, `compliance.ts`, `workout.ts` | Course reliée à sa séance, prévu contre réalisé, plan suivi par semaine |
 | `debrief.ts`, `description.ts` | Débrief, texte ajouté sous la description Strava (jamais de remplacement) |
 | `today.ts`, `journal.ts` | Carte principale d'Aujourd'hui, « Ta semaine », alertes ; semaines du Journal |
+| `walks.ts` | Marches et randonnées, rangées à part des courses |
 | `progress.ts` | Plan suivi sur 8 semaines, série en cours, courses par semaine, compétitions |
 | `bilan.ts` | Semaine du bilan, plan suivi de la semaine, ce qui part chez l'IA (chiffres, plan suivi, ressentis sur 10, jamais les notes écrites) |
 | `zones.ts` | Zones cardio : lecture de celles de la montre Garmin et du compte Strava, calcul sur la FC max, choix entre les trois, relecture d'une ancienne course avec les zones d'aujourd'hui, FC max estimée |

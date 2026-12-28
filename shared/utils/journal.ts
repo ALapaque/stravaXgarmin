@@ -21,6 +21,7 @@ export interface JournalSession {
 
 export type JournalItem =
   | { kind: 'run'; id: string; date: string }
+  | { kind: 'walk'; id: string; date: string }
   | { kind: 'skipped'; id: string; date: string; title: string }
 
 export interface JournalWeek {
@@ -32,6 +33,8 @@ export interface JournalWeek {
   current: boolean
   km: number
   runs: number
+  /** Marches et randonnées : montrées, jamais comptées dans les kilomètres */
+  walks: number
   /** Séances prévues sur la semaine (à venir comprises) et séances faites */
   planned: number
   done: number
@@ -56,10 +59,11 @@ export function weekLabel(from: string, today: string) {
  * Les semaines vides entre deux sont gardées (items vides) : la ligne de temps reste honnête.
  * Séance sautée : prévue avant aujourd'hui et pas faite (« done » : séances reliées à une course).
  */
-export function journalWeeks(i: { today: string; runs: JournalRun[]; sessions: JournalSession[]; done: string[] }): JournalWeek[] {
+export function journalWeeks(i: { today: string; runs: JournalRun[]; walks?: JournalRun[]; sessions: JournalSession[]; done: string[] }): JournalWeek[] {
   const done = new Set(i.done)
   const skipped = i.sessions.filter((s) => s.date < i.today && !done.has(s.id))
-  const dates = [...i.runs.map((r) => r.localDate), ...skipped.map((s) => s.date)].filter((d) => d && d <= i.today)
+  const allWalks = i.walks ?? []
+  const dates = [...i.runs.map((r) => r.localDate), ...allWalks.map((r) => r.localDate), ...skipped.map((s) => s.date)].filter((d) => d && d <= i.today)
   if (!dates.length) return []
   const oldest = mondayOf(dates.reduce((a, b) => (a < b ? a : b)))
   const out: JournalWeek[] = []
@@ -67,9 +71,11 @@ export function journalWeeks(i: { today: string; runs: JournalRun[]; sessions: J
     const to = shiftDay(from, 6)
     const inWeek = (d: string) => d >= from && d <= to
     const runs = i.runs.filter((r) => inWeek(r.localDate) && r.localDate <= i.today)
+    const walks = allWalks.filter((r) => inWeek(r.localDate) && r.localDate <= i.today)
     const sessions = i.sessions.filter((s) => inWeek(s.date))
     const items: (JournalItem & { order: string })[] = [
       ...runs.map((r) => ({ kind: 'run' as const, id: r.id, date: r.localDate, order: `${r.localDate}|1|${r.startedAt}` })),
+      ...walks.map((r) => ({ kind: 'walk' as const, id: r.id, date: r.localDate, order: `${r.localDate}|1|${r.startedAt}` })),
       ...skipped.filter((s) => inWeek(s.date)).map((s) => ({ kind: 'skipped' as const, id: s.id, date: s.date, title: s.title, order: `${s.date}|0|` })),
     ]
     items.sort((a, b) => b.order.localeCompare(a.order))
@@ -80,6 +86,7 @@ export function journalWeeks(i: { today: string; runs: JournalRun[]; sessions: J
       current: inWeek(i.today),
       km: runs.reduce((t, r) => t + r.distanceKm, 0),
       runs: runs.length,
+      walks: walks.length,
       planned: sessions.length,
       done: sessions.filter((s) => done.has(s.id)).length,
       items: items.map(({ order: _, ...rest }) => rest as JournalItem),

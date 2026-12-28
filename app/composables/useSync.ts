@@ -5,6 +5,7 @@
 import type { Activity, EffortKey, RunType } from './useActivities'
 import type { Lap } from '#shared/utils/compliance'
 import type { GarminRecord } from './useRecords'
+import { walkKind, walksOf } from '#shared/utils/walks'
 
 export interface Accounts {
   loaded: boolean
@@ -85,6 +86,7 @@ function toActivity(s: StravaRun, g: GarminRun | undefined, h: Habits, override?
 export function useSync() {
   const { accounts, refresh } = useAccounts()
   const { activities, setStravaName, setGarminName, typeOverrides } = useActivities()
+  const { walks } = useWalks()
   const { ruleTitle } = useNaming()
   const { notify } = useNotifications()
   const settings = useSettings()
@@ -123,8 +125,8 @@ export function useSync() {
       // Première ouverture réelle : seules les courses des dernières 48 h réclameront un débrief
       if (!settings.value.debriefSince) settings.value.debriefSince = new Date(Date.now() - 48 * 3600_000).toISOString()
 
-      const [strava, garmin] = await Promise.all([
-        track('strava.activities', () => $fetch<StravaRun[]>('/api/strava/activities'), (l) => HEALTH_INFO.activities(l.length)),
+      const [listed, garmin] = await Promise.all([
+        track('strava.activities', () => $fetch<StravaRun[]>('/api/strava/activities', { query: { marches: '1' } }), (l) => HEALTH_INFO.activities(l.filter((s) => !walkKind(s.sport_type)).length)),
         accounts.value.garmin.connected
           ? track('garmin.activities', () => $fetch<GarminRun[]>('/api/garmin/activities'), (l) => HEALTH_INFO.garminActivities(l.length)).catch(() => {
               show('Garmin injoignable, synchro Strava seulement')
@@ -132,6 +134,9 @@ export function useSync() {
             })
           : Promise.resolve([] as GarminRun[]),
       ])
+      // Les marches sont rangées à part : elles n'entrent dans aucun chiffre de course
+      const strava = listed.filter((s) => !walkKind(s.sport_type))
+      walks.value = walksOf(listed, garmin)
       const habits = habitsOf(strava)
       // La liste de Strava ne contient pas la description : on garde celle déjà lue pour chaque course
       const known = new Map(activities.value.map((a) => [a.id, a.stravaDescription]))

@@ -11,6 +11,9 @@ export type EffortKey = '5k' | '10k' | 'half' | 'marathon'
 /** Sport Strava d'une course */
 export type RunSport = 'Run' | 'TrailRun' | 'VirtualRun'
 
+/** Marche ou randonnée (Strava : Walk, Hike) */
+export type WalkKind = 'walk' | 'hike'
+
 export interface Weather {
   tempC: number
   sky: string
@@ -25,6 +28,8 @@ export interface Shoe {
 export interface Activity {
   id: string
   type: RunType
+  /** Présent seulement sur une marche ou une randonnée, jamais sur une course (shared/utils/walks.ts) */
+  walk?: WalkKind
   startedAt: string
   /** Jour de la course à l'heure locale (AAAA-MM-JJ), pour la relier au plan */
   localDate: string

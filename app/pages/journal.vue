@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /*
  * Journal : « qu'est-ce que j'ai fait, qu'est-ce qui m'attend ? ». Rubriques :
- * - Tout : en tête les 3 prochaines séances, puis une ligne de temps par semaine (courses et séances
+ * - Tout : en tête les 3 prochaines séances, puis une ligne de temps par semaine (courses, marches et séances
  *   sautées en lignes fantômes) ; sur ordinateur, « À venir » reste collé à droite ;
  * - À venir : le plan détaillé (PlanUpcoming, anciennement la page Plan) ;
  * - À débriefer : les courses en attente, chacune avec son bouton.
@@ -13,6 +13,7 @@ import { journalWeeks } from '#shared/utils/journal'
 useHead({ title: 'Journal · stravaXgarmin' })
 
 const { sorted: activities, byId } = useActivities()
+const { walks, byId: walkById } = useWalks()
 const { toDebrief } = useDebriefs()
 const { accounts } = useAccounts()
 const { active: demo } = useDemo()
@@ -30,7 +31,7 @@ useSubnav('journal', 'Rubriques du journal', () => [
 ], tab)
 
 const sessions = computed(() => plan.value.filter((s) => !s.synthetic))
-const weeks = computed(() => journalWeeks({ today: TODAY, runs: activities.value, sessions: sessions.value, done: done.value }))
+const weeks = computed(() => journalWeeks({ today: TODAY, runs: activities.value, walks: walks.value, sessions: sessions.value, done: done.value }))
 /** Les 3 prochaines séances pas encore faites */
 const next3 = computed(() => {
   const ok = new Set(done.value)
@@ -40,9 +41,12 @@ const hasPlanSource = computed(() => accounts.value.garmin.connected || demo.val
 
 const shortDay = new Intl.DateTimeFormat('fr-BE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
-function weekSummary(w: { km: number; runs: number; planned: number; done: number }) {
+function weekSummary(w: { km: number; runs: number; walks: number; planned: number; done: number }) {
   const km = `${formatKm(w.km)} km`
-  return w.planned ? `${km} · ${w.done} ${w.planned > 1 ? 'séances' : 'séance'} sur ${w.planned}` : `${km} · ${plural(w.runs, 'course', 'courses')}`
+  const walked = w.walks ? plural(w.walks, 'marche', 'marches') : ''
+  if (walked && !w.runs && !w.planned) return walked
+  const main = w.planned ? `${km} · ${w.done} ${w.planned > 1 ? 'séances' : 'séance'} sur ${w.planned}` : `${km} · ${plural(w.runs, 'course', 'courses')}`
+  return walked ? `${main} · ${walked}` : main
 }
 </script>
 
@@ -97,6 +101,7 @@ function weekSummary(w: { km: number; runs: number; planned: number; done: numbe
               <div v-if="w.items.length" class="card list wk-list">
                 <template v-for="it in w.items" :key="it.kind + it.id">
                   <ActivityRow v-if="it.kind === 'run' && byId(it.id)" :activity="byId(it.id)!" />
+                  <WalkRow v-else-if="it.kind === 'walk' && walkById(it.id)" :walk="walkById(it.id)!" />
                   <div v-else-if="it.kind === 'skipped'" class="row ghost">
                     <span class="ghost-ic" aria-hidden="true"><X :size="18" /></span>
                     <span class="row__main">

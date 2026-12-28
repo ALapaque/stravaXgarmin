@@ -19,7 +19,9 @@ const props = withDefaults(
     stream: RunStream | null
     state: 'loading' | 'error' | 'none' | 'ready'
     /** Zones à afficher et leur origine (montre, compte Strava, FC max saisie, FC max la plus haute vue) */
-    zones: ZonePick
+    /** « marche » pour une marche ; une course sinon */
+  noun?: 'course' | 'marche'
+  zones: ZonePick
     /** Lien « Modifier » vers le réglage des zones (absent : pas de lien) */
     settingsTo?: string | null
     avgHr?: number | null
@@ -96,7 +98,7 @@ const hover = computed(() => {
 })
 const label = computed(() => {
   const z = shares.value.filter((s) => s.sec > 0).map((s) => `zone ${s.z} : ${s.pct} %`)
-  return `Fréquence cardiaque pendant la course${props.avgHr ? `, ${props.avgHr} bpm en moyenne` : ''}${z.length ? `. Temps par zone : ${z.join(', ')}` : ''}.`
+  return `Fréquence cardiaque pendant la ${props.noun ?? 'course'}${props.avgHr ? `, ${props.avgHr} bpm en moyenne` : ''}${z.length ? `. Temps par zone : ${z.join(', ')}` : ''}.`
 })
 </script>
 
@@ -123,11 +125,11 @@ const label = computed(() => {
       <span class="tile" style="--tile: var(--muted)" aria-hidden="true"><HeartCrack :size="22" /></span>
       <div>
         <template v-if="avgHr">
-          <p class="title">Pas de courbe de cardio pour cette course.</p>
+          <p class="title">Pas de courbe de cardio pour cette {{ noun ?? 'course' }}.</p>
           <p class="fine">Seule ta moyenne est connue : {{ avgHr }} bpm.</p>
         </template>
         <template v-else>
-          <p class="title">Pas de cardio sur cette course.</p>
+          <p class="title">Pas de cardio sur cette {{ noun ?? 'course' }}.</p>
           <p class="fine">Ta montre n’a pas enregistré ta fréquence cardiaque, ou Strava ne l’a pas reçue.</p>
         </template>
       </div>

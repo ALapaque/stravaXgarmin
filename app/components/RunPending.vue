@@ -2,18 +2,18 @@
 /* Course pas encore là (état d'attente) ou introuvable, pour une adresse de course ouverte directement. */
 import { LoaderCircle, SearchX } from 'lucide-vue-next'
 
-defineProps<{ state: 'loading' | 'missing' }>()
+withDefaults(defineProps<{ state: 'loading' | 'missing'; noun?: 'course' | 'marche' }>(), { noun: 'course' })
 </script>
 
 <template>
   <div class="pending" :class="state" role="status" aria-live="polite">
     <template v-if="state === 'loading'">
       <LoaderCircle class="spin" :size="26" aria-hidden="true" />
-      <p class="lead">Chargement de ta course…</p>
+      <p class="lead">Chargement de ta {{ noun }}…</p>
     </template>
     <template v-else>
       <span class="tile" aria-hidden="true"><SearchX :size="22" /></span>
-      <p class="h2">Course introuvable.</p>
+      <p class="h2">{{ noun === 'marche' ? 'Marche' : 'Course' }} introuvable.</p>
       <p class="lead">Elle n’est peut-être plus dans tes 60 derniers jours.</p>
       <NuxtLink to="/journal" class="btn btn--secondary btn--sm">Voir mon journal</NuxtLink>
     </template>

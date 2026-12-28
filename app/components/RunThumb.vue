@@ -11,7 +11,7 @@ import type { Activity } from '~/composables/useActivities'
 const props = withDefaults(defineProps<{ activity: Activity; draw?: boolean; width?: number }>(), { draw: false, width: 5 })
 
 const a = computed(() => props.activity)
-const color = computed(() => RUN_TYPES[a.value.type].color)
+const color = computed(() => activityColor(a.value))
 /** Tracé : dehors, avec une polyline ; en démo (pas d'identifiant Strava), un parcours inventé */
 const hasRoute = computed(() => !a.value.indoor && (Boolean(a.value.route) || !a.value.stravaId))
 const bars = computed(() => (hasRoute.value ? [] : lapProfile(a.value.laps).bars))

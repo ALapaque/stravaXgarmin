@@ -9,6 +9,7 @@ export function useDemo() {
   function fillData(on: boolean) {
     const demo = on ? demoData() : null
     useState('activities').value = demo?.activities ?? []
+    useState('walks').value = demo?.walks ?? []
     useState('history').value = demo?.history ?? []
     useState('notifications').value = demo?.notifications ?? []
     useDebriefState().value = demo?.debriefs ?? {}
@@ -48,6 +49,7 @@ export function useDemo() {
    */
   function reset() {
     const activities = useState<{ stravaId?: number }[]>('activities')
+    const { walks } = useWalks()
     const hasReal = activities.value.some((a) => a.stravaId)
     if (flag.value) {
       const stale = !stamp.value || stamp.value.version !== DEMO_VERSION || stamp.value.day !== TODAY
@@ -56,7 +58,7 @@ export function useDemo() {
         fillData(true)
         useHealth().refreshDemo(false, true)
       }
-    } else if (activities.value.length) fill(false)
+    } else if (activities.value.length || walks.value?.length) fill(false)
   }
 
   /** Un vrai compte vient d'être connecté : on quitte la démo sans bruit. */
@@ -64,6 +66,7 @@ export function useDemo() {
     if (!flag.value) return
     flag.value = false
     stamp.value = null
+    useState('walks').value = []
     useState('history').value = []
     useState('notifications').value = []
     useDebriefState().value = {}

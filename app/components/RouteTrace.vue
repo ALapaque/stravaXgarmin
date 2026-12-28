@@ -11,7 +11,7 @@ const props = withDefaults(
   { draw: true, glow: true, width: 2.4, delay: 0 },
 )
 
-const color = computed(() => RUN_TYPES[props.activity.type].color)
+const color = computed(() => activityColor(props.activity))
 const uid = useId()
 const d = computed(() => {
   const a = props.activity

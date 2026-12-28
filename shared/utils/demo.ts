@@ -12,10 +12,11 @@ import type { Activity, AppNotification, EffortKey, Forme, Gear, HistoryEntry, P
 import type { RunType } from './runs'
 import { streamFromLaps, type RunStream } from './streams'
 import { flattenSteps, stepDistance, stepDuration, type PlanStep } from './workout'
+import type { Walk } from './walks'
 import { estimateHrMax, reserveZones, stravaDefaultFloors, type WatchZones } from './zones'
 
 /** À changer quand la forme des données de démo change : une démo gardée plus ancienne est régénérée. */
-export const DEMO_VERSION = 6
+export const DEMO_VERSION = 7
 
 export const DEMO_SHOES: Record<'peg' | 'vf', Shoe> = {
   peg: { name: 'Nike Pegasus 41', km: 612 },
@@ -24,6 +25,8 @@ export const DEMO_SHOES: Record<'peg' | 'vf', Shoe> = {
 
 export interface DemoData {
   activities: Activity[]
+  /** Marches et randonnées, à part des courses */
+  walks: Walk[]
   plan: PlanSession[]
   debriefs: Record<string, Debrief>
   /** Seules les courses après cette date réclament un débrief (en démo : la course d'hier) */
@@ -507,6 +510,7 @@ export function buildDemo(today: string): DemoData {
 
   return {
     activities,
+    walks: demoWalks(today),
     plan,
     debriefs,
     debriefSince: at(shift(today, -2), 0),
@@ -525,6 +529,25 @@ export function buildDemo(today: string): DemoData {
       predictions: { '5k': 1590, '10k': 3330, half: 7480, marathon: 15900 },
     },
   }
+}
+
+/** Deux marches et une randonnée inventées : visibles dans le Journal, absentes des chiffres de course. */
+function demoWalks(today: string): Walk[] {
+  const list: [number, 'walk' | 'hike', string, number, number, number, number, number][] = [
+    [1, 'walk', 'Balade digestive', 13, 4, 780, 98, 24],
+    [11, 'hike', 'Rando des crêtes', 10, 9, 960, 116, 340],
+    [20, 'walk', 'Marche en soirée', 19, 3, 750, 102, 12],
+  ]
+  return list.map(([ago, walk, name, hour, km, secKm, hr, elevationM]) => {
+    const day = shift(today, -ago)
+    const laps: Lap[] = Array.from({ length: km }, (_, k) => ({ m: 1000, sec: secKm + (k % 3) * 12, elapsedSec: secKm + (k % 3) * 12, hr: hr + (k % 4) * 3, maxHr: hr + (k % 4) * 3 + 8 }))
+    const durationSec = laps.reduce((s, l) => s + l.sec, 0)
+    return {
+      id: `w${ago}`, walk, type: 'easy', sport: 'Run', startedAt: at(day, hour), localDate: day, indoor: false, place: '',
+      distanceKm: km, durationSec, elapsedSec: durationSec + 240, avgHr: Math.round(laps.reduce((s, l) => s + l.hr! * l.sec, 0) / durationSec), maxHr: Math.max(...laps.map((l) => l.maxHr!)),
+      elevationM, splits: [], bestEfforts: {}, laps, garminName: name, stravaName: name,
+    }
+  })
 }
 
 /** Courbes de démo d'une course, fabriquées à partir de ses tours (déterministes). */

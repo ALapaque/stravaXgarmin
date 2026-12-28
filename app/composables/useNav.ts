@@ -11,7 +11,7 @@ import {
  */
 export const NAV = [
   { to: '/', label: 'Aujourd’hui', icon: Sunrise, match: (p: string) => p === '/' || p.startsWith('/notifications') },
-  { to: '/journal', label: 'Journal', icon: NotebookText, match: (p: string) => p.startsWith('/journal') || p.startsWith('/activites') },
+  { to: '/journal', label: 'Journal', icon: NotebookText, match: (p: string) => p.startsWith('/journal') || p.startsWith('/activites') || p.startsWith('/marches') },
   {
     to: '/progression',
     label: 'Progression',
