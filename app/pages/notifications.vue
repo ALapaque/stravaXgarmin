@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
 import { Trophy, Sparkles, Clock, CalendarRange } from 'lucide-vue-next'
 
 useHead({ title: 'Notifications · stravaXgarmin' })
@@ -28,7 +29,7 @@ onBeforeUnmount(markAllRead)
 
     <ul v-if="list.length" class="card list items">
       <li v-for="n in list" :key="n.id">
-        <component :is="n.to ? 'NuxtLink' : 'div'" :to="n.to" class="row item" :class="{ unread: !n.read }">
+        <component :is="n.to ? NuxtLink : 'div'" :to="n.to" class="row item" :class="{ unread: !n.read }">
           <span class="tile" :style="{ '--tile': ICONS[n.kind].color }" aria-hidden="true">
             <component :is="ICONS[n.kind].icon" :size="22" />
           </span>

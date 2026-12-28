@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
 /*
  * Bilan : la semaine choisie (ou le mois en cours) en un écran. Les chiffres comparés à la période d'avant,
  * le plan suivi de la semaine (séances et issues), les records, la lecture par l'IA (WeekReview) et l'image
@@ -174,7 +175,7 @@ async function share() {
         </header>
         <ol class="list sessions">
           <li v-for="s in wplan.sessions" :key="s.id">
-            <component :is="s.runId ? 'NuxtLink' : 'div'" :to="s.runId ? `/activites/${s.runId}` : undefined" class="row srow" :class="`is-${s.status}`">
+            <component :is="s.runId ? NuxtLink : 'div'" :to="s.runId ? `/activites/${s.runId}` : undefined" class="row srow" :class="`is-${s.status}`">
               <span class="day label">{{ dayFmt.format(new Date(`${s.date}T12:00:00Z`)) }}</span>
               <span class="row__main"><span class="title">{{ s.title }}</span></span>
               <span class="status" :style="{ '--s': STATUS[s.status].color }">
@@ -387,7 +388,6 @@ async function share() {
 .bar {
   width: 100%;
   max-width: 34px;
-  border-radius: calc(var(--r-ctrl) / 2 + 2px) calc(var(--r-ctrl) / 2 + 2px) 2px 2px;
   background: var(--primary);
   transform-origin: bottom;
   animation: grow 0.7s var(--ease-spring) backwards;
