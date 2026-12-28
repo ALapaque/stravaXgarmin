@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.19.0](https://github.com/ALapaque/stravaXgarmin/compare/v1.18.0...v1.19.0) (2026-12-28)
+
+### Nouveautés
+
+* nouvelle interface, plus simple : ta semaine en couloirs de piste, un débrief qui va à l’essentiel, le détail à déplier, et une apparence sombre, claire ou comme ton téléphone ([ad7e884](https://github.com/ALapaque/stravaXgarmin/commit/ad7e884c8162127b1b34eb832eb3c3598c089838))
+
+### Corrections
+
+* toucher une notification ou une séance du bilan ouvre de nouveau la bonne page ([64cb6f3](https://github.com/ALapaque/stravaXgarmin/commit/64cb6f3a2556a99d7b9eab3c43dd9d3f12ca75dd))
+
 ## [1.18.0](https://github.com/ALapaque/stravaXgarmin/compare/v1.17.0...v1.18.0) (2026-12-28)
 
 ### Nouveautés
