@@ -24,17 +24,16 @@ const { active, exit } = useDemo()
   width: 100%;
   padding: calc(env(safe-area-inset-top) + 8px) 20px 8px;
   font-size: 14px;
-  color: #1a1206;
-  /* Rayures « chantier » : impossible de confondre avec de vraies données */
-  background: repeating-linear-gradient(-45deg, #ffcf3f 0 14px, #ffc21a 14px 28px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  color: var(--on-type);
+  /* Bandeau jaune plein : impossible de confondre avec de vraies données */
+  background: var(--type-easy);
 }
 
 .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #1a1206;
+  background: var(--on-type);
   animation: blink 1.6s ease-in-out infinite;
 }
 
@@ -46,9 +45,9 @@ const { active, exit } = useDemo()
   min-height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 10px;
-  background: #1a1206;
-  color: #ffcf3f;
+  border-radius: var(--r-btn);
+  background: var(--on-type);
+  color: var(--type-easy);
   font-weight: 700;
   cursor: pointer;
 }

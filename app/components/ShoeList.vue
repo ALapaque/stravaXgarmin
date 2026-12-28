@@ -80,7 +80,7 @@ const settings = useSettings()
 
 .bar {
   height: 8px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   background: var(--line-strong);
   overflow: hidden;
 }

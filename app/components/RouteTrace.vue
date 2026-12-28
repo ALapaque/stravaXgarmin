@@ -8,7 +8,7 @@ import type { Activity } from '~/composables/useActivities'
 
 const props = withDefaults(
   defineProps<{ activity: Activity; draw?: boolean; glow?: boolean; width?: number; delay?: number }>(),
-  { draw: true, glow: true, width: 2.4, delay: 0 },
+  { draw: true, glow: false, width: 2.4, delay: 0 },
 )
 
 const color = computed(() => activityColor(props.activity))

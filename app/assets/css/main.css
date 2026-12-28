@@ -32,7 +32,7 @@ button {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .sr-only {
@@ -58,7 +58,7 @@ button {
 .screen {
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 120px);
+  padding: calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 104px);
 }
 
 .screen--bare {
@@ -107,7 +107,7 @@ button {
   }
 
   .h1--xl {
-    font-size: 52px;
+    font-size: 60px;
   }
 }
 
@@ -184,13 +184,7 @@ button {
     background: none;
     border: 0;
     box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .card.list--grid::before {
-    display: none;
-  }
+    }
 
   /* Les filtres ne s'étirent pas sur toute la largeur */
   .stack--wide > .segmented {
@@ -209,19 +203,6 @@ button {
 
   .list--grid > * + * {
     border-top: 1px solid var(--surface-border);
-  }
-
-  .list--grid > *::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    padding: 1px;
-    border-radius: inherit;
-    background: var(--edge, transparent);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    pointer-events: none;
   }
 }
 
@@ -281,14 +262,13 @@ button {
 .page-enter-from,
 .layout-enter-from {
   opacity: 0;
-  transform: translateY(18px) scale(0.985);
+  transform: translateY(8px);
 }
 
 .page-leave-to,
 .layout-leave-to {
   opacity: 0;
-  transform: scale(0.98);
-}
+  }
 
 /* Apparition en cascade : chaque bloc de la page, puis chaque ligne des listes.
    « backwards » pour ne pas bloquer les transform des états :active une fois fini. */
@@ -328,21 +308,21 @@ button {
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: 32px;
-  line-height: 1.08;
+  font-size: 38px;
+  line-height: 1.02;
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
 
 /* « --xl » : la taille du grand titre, reprise par l'en-tête des onglets pour rétrécir un mot trop long */
 .h1--xl {
-  --xl: clamp(36px, 11vw, 44px);
+  --xl: 52px;
   font-size: var(--xl);
 }
 
 .h2 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-weight: var(--title-weight);
   font-size: 18px;
   line-height: 1.3;
@@ -352,7 +332,7 @@ button {
   margin: 0;
   font-family: var(--font-mono);
   font-weight: 500;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.4;
   color: var(--muted);
 }
@@ -365,7 +345,8 @@ button {
 
 .fine {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.45;
   color: var(--muted);
 }
 
@@ -390,9 +371,12 @@ button {
 }
 
 .link {
-  color: var(--accent-text);
+  color: var(--ink);
   font-weight: 600;
   font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
   padding: 10px 0;
   background: none;
   border: 0;
@@ -406,47 +390,22 @@ button {
   border: 1px solid var(--surface-border);
   border-radius: var(--r-card);
   box-shadow: var(--surface-shadow);
-  -webkit-backdrop-filter: var(--surface-blur);
-  backdrop-filter: var(--surface-blur);
 }
 
-/* Liseré lumineux : plus clair en haut, comme une plaque de verre éclairée */
-.card::before,
-.edge::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--edge, transparent);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
-}
-
-.edge {
-  position: relative;
-}
-
-/* Petit titre de section en capitales espacées */
+/* Sur-titre et titre de bloc : une ligne simple, jamais en capitales */
 .eyebrow {
   margin: 0;
   font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
   color: var(--muted);
 }
 
-/* Texte en dégradé de la couleur principale */
-.ink-grad {
-  background: var(--primary);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* Titre d'un bloc de contenu */
+h2.eyebrow {
+  font-size: 18px;
+  color: var(--ink);
 }
 
 .card--pad {
@@ -466,19 +425,6 @@ button {
   box-shadow: var(--primary-shadow);
 }
 
-/* Reflet satiné sur les blocs de couleur */
-.block--primary::after,
-.block--secondary::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(120% 70% at 0% 0%, rgba(255, 255, 255, 0.28), transparent 55%),
-    linear-gradient(180deg, transparent 60%, rgba(0, 0, 0, 0.18));
-  pointer-events: none;
-}
-
 .block--secondary {
   position: relative;
   overflow: hidden;
@@ -493,6 +439,56 @@ button {
 
 .list > * + * {
   border-top: 1px solid var(--line);
+}
+
+/* ───── Lignes nues : un libellé, une valeur, un chevron (sans carte) ───── */
+.lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.line-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.line-row > .val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.line-row svg {
+  flex-shrink: 0;
+}
+
+/* Étiquette pleine, dans la teinte du type de séance */
+.swatch {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  background: var(--c, var(--ink));
 }
 
 .row {
@@ -573,48 +569,14 @@ label.row:active {
 }
 
 .btn--primary {
-  position: relative;
-  overflow: hidden;
-  justify-content: space-between;
   background: var(--primary);
   color: var(--on-primary);
-  box-shadow: var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-/* Éclat qui traverse le bouton principal toutes les quelques secondes */
-.btn--primary::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -60%;
-  width: 40%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  transform: skewX(-20deg);
-  animation: sheen 5s ease-in-out 1.2s infinite;
-  pointer-events: none;
-}
-
-.btn--primary:disabled::after {
-  animation: none;
-}
-
-@keyframes sheen {
-  0%,
-  70% {
-    left: -60%;
-  }
-  100% {
-    left: 130%;
-  }
 }
 
 .btn--secondary {
-  background: var(--surface);
+  background: transparent;
   border-color: var(--line-strong);
   color: var(--ink);
-  -webkit-backdrop-filter: var(--surface-blur);
-  backdrop-filter: var(--surface-blur);
 }
 
 .btn--brand {
@@ -647,12 +609,12 @@ label.row:active {
   gap: 6px;
   flex-shrink: 0;
   padding: 6px 10px;
-  border-radius: 99px;
-  font-size: 13px;
+  border-radius: var(--r-pill);
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--chip);
-  background: color-mix(in srgb, var(--chip) 14%, transparent);
+  background: var(--surface-2);
 }
 
 .chip::before {
@@ -679,8 +641,8 @@ label.row:active {
   width: 44px;
   height: 44px;
   border-radius: var(--r-ctrl);
-  color: var(--tile, var(--ink));
-  background: color-mix(in srgb, var(--tile, var(--ink)) 16%, transparent);
+  color: var(--ink);
+  background: var(--surface-2);
 }
 
 /* ───── Contrôles de sélection ───── */
@@ -732,26 +694,20 @@ label.row:active {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: calc(var(--r-ctrl) + 4px);
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
+  border-radius: var(--r-ctrl);
+  border: 2px solid var(--ink);
+  overflow: hidden;
 }
 
 .segmented button {
   min-height: 44px;
   border: 0;
-  border-radius: var(--r-ctrl);
+  border-radius: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.25s var(--ease-out), color 0.25s ease, transform 0.12s ease;
-}
-
-.segmented button:active {
-  transform: scale(0.96);
 }
 
 .segmented button[aria-pressed='true'] {

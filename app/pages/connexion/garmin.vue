@@ -116,8 +116,8 @@ async function done() {
     <div class="card card--pad note">
       <ShieldCheck :size="22" aria-hidden="true" />
       <p>
-        Ton mot de passe sert une seule fois et n’est jamais enregistré. L’appli garde un jeton chiffré dans ton navigateur.
-        Garmin n’a pas d’API officielle pour renommer : on passe par celle de son site, qui peut changer sans prévenir.
+        Ton mot de passe sert une seule fois et n’est jamais enregistré. L’appli garde un accès chiffré dans ton navigateur.
+        Garmin n’a pas d’accès officiel pour renommer : on passe par celui de son site, qui peut changer sans prévenir.
       </p>
     </div>
   </div>

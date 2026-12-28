@@ -73,8 +73,7 @@ onMounted(async () => {
       if (!map) return
       styled = true
       map.addSource('route', { type: 'geojson', data: line(reduce ? pts : pts.slice(0, 2)) })
-      map.addLayer({ id: 'glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 12, 'line-blur': 8, 'line-opacity': 0.55 } })
-      map.addLayer({ id: 'line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 4 } })
+      map.addLayer({ id: 'line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 5 } })
       map.addSource('ends', {
         type: 'geojson',
         data: {
@@ -172,8 +171,8 @@ onBeforeUnmount(() => {
   margin: 8px 8px 0 0;
   background: rgba(0, 0, 0, 0.45);
   color: rgba(255, 255, 255, 0.7);
-  border-radius: 12px;
-  font-size: 10px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
 }
 
 .gl :deep(.maplibregl-ctrl-attrib a) {

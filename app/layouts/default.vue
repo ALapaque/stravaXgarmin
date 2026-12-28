@@ -6,7 +6,6 @@ const focus = computed(() => route.meta.focus === true)
 
 <template>
   <div class="app app--nav" :class="{ 'app--focus': focus }">
-    <AppAurora />
     <DemoBanner />
     <AppSidebar />
     <main class="screen">

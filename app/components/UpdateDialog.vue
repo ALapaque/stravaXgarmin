@@ -52,10 +52,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <button type="button" class="x" aria-label="Fermer" @click="close"><X :size="20" /></button>
 
           <header class="head">
-            <span class="icon-wrap" aria-hidden="true">
-              <span class="halo" />
-              <img src="/favicon.svg" alt="" width="64" height="64">
-            </span>
             <p class="label">{{ target ? `Version ${target}` : 'Nouvelle version' }}</p>
             <h2 id="upd-title" class="h1">{{ heading }}</h2>
           </header>
@@ -67,7 +63,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 <span class="label">{{ formatDate(r.date) }}</span>
               </p>
               <section v-for="s in r.sections" :key="s.title" class="group">
-                <h3 class="g-title" :style="{ color: iconOf(s.title).color }">
+                <h3 class="g-title">
                   <component :is="iconOf(s.title).icon" :size="16" aria-hidden="true" />
                   {{ s.title }}
                 </h3>
@@ -102,9 +98,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(5, 6, 12, 0.6);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.65);
 }
 
 .sheet {
@@ -118,7 +112,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   background: var(--bg);
   border: 1px solid var(--surface-border);
   border-bottom: 0;
-  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5);
 }
 
 .x {
@@ -131,53 +124,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted);
+  background: none;
+  color: var(--ink);
   cursor: pointer;
 }
 
 .head {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-}
-
-.icon-wrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  margin-bottom: 6px;
-}
-
-.icon-wrap img {
-  position: relative;
-  border-radius: var(--r-ctrl);
-  animation: pop 0.7s var(--ease-spring) 0.15s backwards;
-}
-
-/* Halo tournant en dégradé autour de l'icône */
-.halo {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--r-card);
-  background: conic-gradient(from 0deg, #ff5a1f, #ff2e93, #2b6bff, #00e0c6, #ff5a1f);
-  filter: blur(14px);
-  opacity: 0.7;
-  animation: spin 6s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  gap: 4px;
+  padding-right: 48px;
 }
 
 .head .h1 {
-  font-size: 28px;
+  font-size: 34px;
 }
 
 .notes {
@@ -282,11 +242,5 @@ li::before {
 .sheet-enter-from .sheet,
 .sheet-leave-to .sheet {
   transform: translateY(100%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .halo {
-    animation: none;
-  }
 }
 </style>

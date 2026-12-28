@@ -11,6 +11,15 @@ export interface RecapImageData {
   highlight?: string
 }
 
+/** Couleurs et polices du thème affiché, lisibles par un canvas. */
+function themeReader() {
+  const css = getComputedStyle(document.documentElement)
+  const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback
+  const display = v('--font-display', 'system-ui').split(',')[0]!.trim()
+  const body = v('--font-body', 'system-ui').split(',')[0]!.trim()
+  return { v, display, body }
+}
+
 export async function renderRecapImage(d: RecapImageData): Promise<Blob> {
   const W = 1080
   const H = 1920
@@ -18,102 +27,76 @@ export async function renderRecapImage(d: RecapImageData): Promise<Blob> {
   c.width = W
   c.height = H
   const g = c.getContext('2d')!
-  const font = (w: number, s: number, fam = 'Urbanist') => `${w} ${s}px ${fam}, system-ui, sans-serif`
+  const { v, display, body } = themeReader()
+  const big = (s: number) => `700 ${s}px ${display}, system-ui, sans-serif`
+  const text = (w: number, s: number) => `${w} ${s}px ${body}, system-ui, sans-serif`
+  const ink = v('--ink', '#ffffff')
+  const muted = v('--muted', '#aab2bb')
 
   try {
-    await Promise.all([document.fonts.load(font(700, 100)), document.fonts.load(font(500, 40)), document.fonts.load('500 36px "DM Mono"')])
+    await Promise.all([document.fonts.load(big(100)), document.fonts.load(text(500, 40)), document.fonts.load(text(600, 40))])
   } catch {
     /* polices système en secours */
   }
 
-  // Fond nuit + halos
-  g.fillStyle = '#0b0d17'
+  g.fillStyle = v('--bg', '#0c0e11')
   g.fillRect(0, 0, W, H)
-  const glow = (x: number, y: number, r: number, color: string) => {
-    const rg = g.createRadialGradient(x, y, 0, x, y, r)
-    rg.addColorStop(0, color)
-    rg.addColorStop(1, 'rgba(11,13,23,0)')
-    g.fillStyle = rg
-    g.fillRect(0, 0, W, H)
-  }
-  glow(120, 160, 760, 'rgba(255,90,31,0.55)')
-  glow(1000, 380, 700, 'rgba(43,107,255,0.5)')
-  glow(900, 1750, 600, 'rgba(255,46,147,0.3)')
 
   const pad = 90
-  g.fillStyle = '#fff'
-  g.font = font(700, 44)
+  g.fillStyle = ink
+  g.font = text(600, 42)
   g.fillText('stravaXgarmin', pad, 150)
-
-  g.fillStyle = 'rgba(255,255,255,0.7)'
-  g.font = font(500, 44)
-  g.fillText(d.period, pad, 300)
+  g.fillStyle = muted
+  g.font = text(500, 46)
+  g.fillText(d.period, pad, 290)
 
   // Gros chiffre
-  g.fillStyle = '#fff'
-  g.font = font(700, 230)
-  g.fillText(d.km, pad, 520)
+  g.fillStyle = ink
+  g.font = big(360)
+  g.fillText(d.km, pad, 610)
   const kmWidth = g.measureText(d.km).width
-  g.font = font(600, 80)
-  g.fillText('km', pad + kmWidth + 24, 520)
-
+  g.font = big(120)
+  g.fillText('km', pad + kmWidth + 24, 610)
   if (d.delta) {
-    g.font = font(600, 42)
-    const tw = g.measureText(d.delta).width
-    const grad = g.createLinearGradient(pad, 0, pad + tw + 60, 0)
-    grad.addColorStop(0, '#ff5a1f')
-    grad.addColorStop(1, '#ff2e93')
-    g.fillStyle = grad
-    roundRect(g, pad, 580, tw + 60, 76, 38)
-    g.fill()
-    g.fillStyle = '#fff'
-    g.fillText(d.delta, pad + 30, 632)
+    g.font = text(600, 44)
+    g.fillText(d.delta, pad, 700)
   }
 
-  // Grille de stats
-  const colW = (W - pad * 2 - 30) / 2
+  // Chiffres, deux par ligne
+  const colW = (W - pad * 2) / 2
   d.stats.forEach((s, i) => {
-    const x = pad + (i % 2) * (colW + 30)
-    const y = 740 + Math.floor(i / 2) * 230
-    g.fillStyle = 'rgba(255,255,255,0.08)'
-    roundRect(g, x, y, colW, 200, 36)
-    g.fill()
-    g.strokeStyle = 'rgba(255,255,255,0.14)'
-    g.lineWidth = 2
-    g.stroke()
-    g.fillStyle = '#fff'
-    g.font = font(700, 76)
-    g.fillText(s.value, x + 36, y + 110)
-    g.fillStyle = 'rgba(255,255,255,0.65)'
-    g.font = '500 32px "DM Mono", ui-monospace, monospace'
-    g.fillText(s.label, x + 36, y + 165)
+    const x = pad + (i % 2) * colW
+    const y = 870 + Math.floor(i / 2) * 200
+    g.fillStyle = ink
+    g.font = big(110)
+    g.fillText(s.value, x, y)
+    g.fillStyle = muted
+    g.font = text(500, 38)
+    g.fillText(s.label, x, y + 54)
   })
 
-  // Barres
-  const chartTop = 1240
+  // Une barre par jour ou par semaine
+  const chartTop = 1250
   const chartH = 300
   const max = Math.max(...d.bars.map((b) => b.km), 1)
-  const gap = 24
+  const gap = 20
   const bw = (W - pad * 2 - gap * (d.bars.length - 1)) / d.bars.length
   d.bars.forEach((b, i) => {
     const x = pad + i * (bw + gap)
-    const h = b.km ? Math.max((b.km / max) * chartH, 24) : 12
-    const grad = g.createLinearGradient(0, chartTop + chartH - h, 0, chartTop + chartH)
-    grad.addColorStop(0, b.km ? '#ff2e93' : 'rgba(255,255,255,0.15)')
-    grad.addColorStop(1, b.km ? '#ff5a1f' : 'rgba(255,255,255,0.15)')
-    g.fillStyle = grad
-    roundRect(g, x, chartTop + chartH - h, bw, h, 14)
-    g.fill()
-    g.fillStyle = 'rgba(255,255,255,0.65)'
-    g.font = '500 30px "DM Mono", ui-monospace, monospace'
-    const lw = g.measureText(b.label).width
-    g.fillText(b.label, x + (bw - lw) / 2, chartTop + chartH + 54)
+    const h = b.km ? Math.max((b.km / max) * chartH, 24) : 10
+    g.fillStyle = b.km ? ink : v('--lane', '#1e2227')
+    g.fillRect(x, chartTop + chartH - h, bw, h)
+    g.fillStyle = muted
+    g.font = text(500, 34)
+    g.textAlign = 'center'
+    g.fillText(b.label, x + bw / 2, chartTop + chartH + 54)
+    g.textAlign = 'left'
   })
 
   if (d.highlight) {
-    g.fillStyle = '#fff'
-    g.font = font(600, 46)
-    wrap(g, d.highlight, pad, 1700, W - pad * 2, 60)
+    g.fillStyle = ink
+    g.font = text(600, 46)
+    wrap(g, d.highlight, pad, 1720, W - pad * 2, 60)
   }
 
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('canvas vide'))), 'image/png'))
@@ -146,22 +129,19 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
   c.height = H
   const g = c.getContext('2d')!
 
-  // Le thème en cours (et ses réglages sur mesure) donne couleurs, polices et arrondis
-  const css = getComputedStyle(document.documentElement)
-  const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback
-  const resolve = (color: string) => {
+  const { v, display, body } = themeReader()
+  const resolve = (color: string): string => {
+    if (color.startsWith('var(--effort')) return resolve(d.typeColor)
     const m = color.match(/^var\((--[\w-]+)\)$/)
     return m ? v(m[1]!, '#4da3ff') : color
   }
   const bg = v('--bg', '#0b0d17')
   const ink = v('--ink', '#ffffff')
-  const accent = v('--primary-solid', '#ff5a1f')
+  const accent = v('--primary', '#ffffff')
+  const muted = v('--muted', '#aab2bb')
   const typeColor = resolve(d.typeColor)
-  const display = v('--font-display', 'system-ui').split(',')[0]!.trim()
-  const body = v('--font-body', 'system-ui').split(',')[0]!.trim()
-  const mono = v('--font-mono', 'ui-monospace').split(',')[0]!.trim()
-  const radius = Math.min(Number.parseFloat(v('--r-card', '24px')) * 2.2 || 40, 64)
-  const strength = Number.parseFloat(v('--aurora-strength', '0.5')) || 0
+  const mono = body
+  const radius = 12
   const font = (w: number, s: number, fam = display) => `${w} ${s}px ${fam}, system-ui, sans-serif`
   // Même couleur avec une transparence : le canvas la normalise, on en tire ses composantes
   const soft = (color: string, a: number) => {
@@ -185,16 +165,6 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
 
   g.fillStyle = bg
   g.fillRect(0, 0, W, H)
-  const glow = (x: number, y: number, r: number, color: string, a: number) => {
-    const rg = g.createRadialGradient(x, y, 0, x, y, r)
-    rg.addColorStop(0, soft(color, a))
-    rg.addColorStop(1, soft(color, 0))
-    g.fillStyle = rg
-    g.fillRect(0, 0, W, H)
-  }
-  glow(80, 120, 820, v('--aurora-1', accent), 0.75 * strength)
-  glow(1040, 420, 760, v('--aurora-3', typeColor), 0.7 * strength)
-  glow(540, 620, 620, typeColor, 0.22)
 
   const pad = 84
   g.fillStyle = ink
@@ -245,16 +215,8 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
     }
     g.lineCap = 'round'
     g.lineJoin = 'round'
-    g.save()
-    g.shadowColor = typeColor
-    g.shadowBlur = 50
     g.strokeStyle = typeColor
     g.lineWidth = 14
-    path()
-    g.stroke()
-    g.restore()
-    g.strokeStyle = typeColor
-    g.lineWidth = 10
     path()
     g.stroke()
     const dot = ([x, y]: [number, number], r: number, fill: string, stroke: string) => {
@@ -280,7 +242,6 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
   function drawChart(c: ShareChart) {
     const px = box.x + 56
     const pw = box.w - 112
-    const muted = soft(ink, 0.62)
     const ghost = soft(ink, 0.3)
 
     // Légende mise en lignes d'abord : elle fixe la hauteur laissée au graphique
@@ -345,7 +306,6 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
       const x = px + b.x * pw + 2
       const h = Math.max(b.level * ph, 10)
       const y = base - h
-      const r = Math.min(10, w / 2, radius)
       const color = colorOf(b)
       if (b.state === 'missed') {
         hatch(x, y, w, h, ghost, 3, 13)
@@ -355,17 +315,14 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
         continue
       }
       g.beginPath()
-      g.roundRect(x, y, w, h, [r, r, 0, 0])
+      g.rect(x, y, w, h)
       if (b.state === 'partial') {
         g.fillStyle = soft(color, 0.3)
         g.fill()
         hatch(x, y, w, h, color, 5, 13)
         continue
       }
-      const grad = g.createLinearGradient(0, y, 0, base)
-      grad.addColorStop(0, color)
-      grad.addColorStop(1, soft(color, 0.3))
-      g.fillStyle = grad
+      g.fillStyle = color
       g.fill()
     }
 
@@ -397,10 +354,7 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
         g.lineTo(px + c.hr[c.hr.length - 1]![0] * pw, base)
         g.lineTo(px + c.hr[0]![0] * pw, base)
         g.closePath()
-        const area = g.createLinearGradient(0, top, 0, base)
-        area.addColorStop(0, soft(typeColor, 0.5))
-        area.addColorStop(1, soft(typeColor, 0.04))
-        g.fillStyle = area
+        g.fillStyle = soft(typeColor, 0.35)
         g.fill()
       }
       g.strokeStyle = soft(bg, 0.6)
@@ -461,20 +415,22 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
 
   // Type, titre, date. Sans cadre au-dessus : le bloc se centre dans l'image et les chiffres grandissent
   const gap = 24
-  const tileH = framed ? 180 : 236
-  const valueSize = framed ? 76 : 100
+  const tileH = framed ? 170 : 220
+  const valueSize = framed ? 120 : 160
   const rowsOfStats = Math.ceil(Math.min(d.stats.length, 4) / 2)
-  g.font = font(700, 84)
+  g.font = font(700, 104)
   const titleLines = countLines(g, d.title, W - pad * 2, 2)
-  const blockH = 100 + (titleLines - 1) * 96 + 64 + 66 + rowsOfStats * (tileH + gap) - gap + (d.highlight ? 124 : 0)
+  const blockH = 120 + (titleLines - 1) * 104 + 64 + 66 + rowsOfStats * (tileH + gap) - gap + (d.highlight ? 124 : 0)
   const typeY = framed ? 1040 : Math.round(190 + (1650 - blockH) / 2)
+  // Une pastille de la teinte du type, le mot à l'encre : lisible sur fond clair aussi
   g.fillStyle = typeColor
-  g.font = font(700, 34, body)
-  g.fillText(d.type.toUpperCase().split('').join('\u200a'), pad, typeY)
+  g.fillRect(pad, typeY - 28, 30, 30)
   g.fillStyle = ink
-  g.font = font(700, 84)
-  const afterTitle = wrap(g, d.title, pad, typeY + 100, W - pad * 2, 96, 2)
-  g.fillStyle = soft(ink, 0.65)
+  g.font = font(600, 40, body)
+  g.fillText(d.type, pad + 48, typeY)
+  g.font = font(700, 104)
+  const afterTitle = wrap(g, d.title, pad, typeY + 120, W - pad * 2, 104, 2)
+  g.fillStyle = muted
   g.font = font(500, 38, body)
   g.fillText(d.date, pad, afterTitle + 64)
 
@@ -484,31 +440,21 @@ export async function renderRunImage(d: RunImageData): Promise<Blob> {
   d.stats.slice(0, 4).forEach((s, i) => {
     const x = pad + (i % 2) * (colW + gap)
     const y = top + Math.floor(i / 2) * (tileH + gap)
-    roundRect(g, x, y, colW, tileH, Math.min(radius, 44))
-    g.fillStyle = soft(ink, 0.07)
-    g.fill()
-    g.strokeStyle = soft(ink, 0.14)
-    g.lineWidth = 2
-    g.stroke()
-    g.fillStyle = soft(ink, 0.6)
-    g.font = font(700, 26, body)
-    g.fillText(s.label.toUpperCase(), x + 34, y + 58)
     g.fillStyle = ink
     g.font = font(700, valueSize)
-    g.fillText(s.value, x + 34, y + tileH - 40)
-    if (s.unit) {
-      const vw = g.measureText(s.value).width
-      g.fillStyle = soft(ink, 0.6)
-      g.font = font(600, 32, body)
-      g.fillText(s.unit, x + 34 + vw + 12, y + tileH - 40)
-    }
+    g.fillText(s.value, x, y + tileH - 62)
+    const vw = g.measureText(s.value).width
+    g.fillStyle = muted
+    g.font = font(500, 36, body)
+    if (s.unit) g.fillText(s.unit, x + vw + 14, y + tileH - 62)
+    g.fillText(s.label, x, y + tileH - 10)
   })
 
   if (d.highlight) {
     const y = top + rowsOfStats * (tileH + gap) - gap + 44
     g.font = font(700, 40, body)
     const tw = Math.min(g.measureText(d.highlight).width, W - pad * 2 - 72)
-    roundRect(g, pad, y, tw + 72, 84, 42)
+    roundRect(g, pad, y, tw + 72, 84, radius)
     g.fillStyle = accent
     g.fill()
     g.fillStyle = v('--on-primary', '#ffffff')

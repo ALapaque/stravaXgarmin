@@ -65,7 +65,7 @@ const src = computed(() => (useRuntimeConfig().public.brands as Record<string, s
 .brand--dot {
   background: var(--brand-c);
   color: #fff;
-  font-family: 'Urbanist', system-ui, sans-serif;
+  font-family: var(--font-body);
   font-weight: 700;
   font-size: calc(var(--s) * 0.45);
   line-height: 1;

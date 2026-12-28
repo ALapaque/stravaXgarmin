@@ -5,6 +5,7 @@
  * Kiprun, et le bouton de relecture. Rubrique « À venir » du Journal (anciennement la page Plan).
  */
 import { CalendarClock, ChevronDown, RefreshCw, Repeat } from 'lucide-vue-next'
+import { sessionType } from '#shared/utils/lanes'
 import type { PlanLine } from '~/composables/usePlan'
 
 const { upcoming, state, load } = usePlan()
@@ -26,15 +27,7 @@ async function refresh() {
   }
 }
 
-const DOT: Record<string, string> = {
-  warmup: 'var(--info)',
-  cooldown: 'var(--info)',
-  interval: 'var(--accent-text)',
-  recovery: 'var(--ok)',
-  rest: 'var(--muted)',
-  other: 'var(--type-long)',
-  repeat: 'var(--ink)',
-}
+const DOT = LAP_KIND_COLORS
 const flat = (lines: PlanLine[]) => lines
 
 // La prochaine séance montre son déroulé ; les suivantes le déplient à la demande
@@ -68,18 +61,18 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
       </section>
 
       <ol class="timeline">
-        <li v-for="(s, i) in upcoming" :key="s.id" class="session" :style="{ '--i': i }">
+        <li v-for="(s, i) in upcoming" :key="s.id" class="session" :style="{ '--i': i, '--effort': laneColor(sessionType(s)) }">
           <p class="day eyebrow" :class="{ soon: i === 0 }">{{ planDay(s.date) }}</p>
           <article class="card card--pad body" :class="{ first: i === 0 }">
             <header class="s-head">
-              <h2 class="s-title">{{ s.title }}</h2>
+              <h2 class="s-title"><span class="swatch" :style="{ '--c': laneColor(sessionType(s)) }" aria-hidden="true" />{{ s.title }}</h2>
               <span v-if="s.provider" class="provider">{{ s.provider }}</span>
             </header>
             <p class="s-meta">
               <span v-if="s.durationSec"><strong class="num">{{ formatHours(s.durationSec) }}</strong> environ</span>
               <span v-if="s.distanceM"><strong class="num">{{ formatKm(s.distanceM / 1000) }}</strong> km</span>
             </p>
-            <WorkoutProfile v-if="s.blocks.length" :blocks="s.blocks" :height="i === 0 ? 72 : 48" />
+            <WorkoutProfile v-if="s.blocks.length" :blocks="s.blocks" :height="s.blocks.length === 1 ? 32 : i === 0 ? 72 : 48" />
             <button
               v-if="hasDetail(s)"
               type="button"
@@ -154,20 +147,8 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
   flex-direction: column;
   gap: 18px;
   margin: 0;
-  padding: 0 0 0 18px;
+  padding: 0;
   list-style: none;
-}
-
-/* Fil du temps à gauche */
-.timeline::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 4px;
-  width: 2px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, var(--accent-text), var(--line) 60%, transparent);
 }
 
 .session {
@@ -177,23 +158,6 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
   gap: 8px;
   animation: rise 0.55s var(--ease-out) backwards;
   animation-delay: calc(120ms + var(--i) * 90ms);
-}
-
-.session::before {
-  content: '';
-  position: absolute;
-  top: 4px;
-  left: -18px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--bg);
-  box-shadow: inset 0 0 0 2px var(--line-strong);
-}
-
-.session:first-child::before {
-  background: var(--accent-text);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-text) 25%, transparent), 0 0 16px var(--accent-text);
 }
 
 .day.soon {
@@ -206,10 +170,6 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
   gap: 12px;
 }
 
-.body.first {
-  box-shadow: var(--surface-shadow), 0 0 0 1px color-mix(in srgb, var(--accent-text) 30%, transparent);
-}
-
 .s-head {
   display: flex;
   align-items: flex-start;
@@ -219,33 +179,33 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
 
 .s-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  font-size: 21px;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.s-title .swatch {
+  display: inline-block;
+  margin-right: 9px;
 }
 
 .provider {
   flex-shrink: 0;
-  padding: 3px 9px;
-  border-radius: 99px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-2);
-  background: var(--surface-2);
+  border-radius: var(--r-pill);
+  font-size: 14px;
+  color: var(--muted);
 }
 
 .s-meta {
   display: flex;
   gap: 16px;
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
 }
 
 .s-meta strong {
-  font-size: 17px;
+  font-size: 21px;
   color: var(--ink);
 }
 
@@ -256,12 +216,6 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     gap: 20px;
-    padding-left: 0;
-  }
-
-  .timeline::before,
-  .session::before {
-    display: none;
   }
 
   .session:first-child {
@@ -367,9 +321,7 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
   flex-shrink: 0;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
   background: var(--d);
-  box-shadow: 0 0 8px var(--d);
   transform: translateY(-1px);
 }
 
@@ -386,7 +338,6 @@ const hasDetail = (s: { lines: PlanLine[]; description: string | null }) => Bool
   margin: 0;
   font-size: 14px;
   color: var(--muted);
-  font-style: italic;
 }
 
 .refresh {

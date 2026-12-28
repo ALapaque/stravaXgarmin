@@ -59,7 +59,7 @@ Pas de base de données : les connexions Strava, Garmin et IA sont chiffrées da
 | `/activites/:id` | Une course : tours (pensée pour le tapis), cardio par zones (celles de la montre Garmin, sinon du compte Strava, avec le temps par zone compté à la source ; une course d'avant un changement de réglage de la montre est relue avec les zones d'aujourd'hui, un bouton ramène à celles du jour), prévu contre réalisé, carte si GPS, débrief. |
 | `/activites/:id/debrief` | **Débrief** (écran de concentration, sans barre du bas) : issue, ressenti, note, titre, analyse, publication sur Strava. |
 | `/marches/:id` | Une marche ou une randonnée (Strava : `Walk`, `Hike`) : carte, distance, durée, vitesse, dénivelé, cardio. Visible dans le Journal, absente de tous les chiffres de course. |
-| `/notifications` | Centre de notifications (la cloche). |
+| `/notifications` | Centre de notifications (depuis les réglages). |
 | `/reglages` | Réglages, par l'avatar : Comptes, Titres et publication, Coureur, Notifications, Apparence, À propos (quoi de neuf, version, quitter la démo). |
 | `/reglages/comptes` | Strava, Garmin (et « Renommer aussi sur Garmin »), IA, synchro à la demande, accès à l'état des connexions. |
 | `/reglages/etat` | État des connexions : ce que l'appli a réussi à lire, et quand. |
@@ -67,7 +67,7 @@ Pas de base de données : les connexions Strava, Garmin et IA sont chiffrées da
 | `/reglages/nommage` | Modèles de nom par type de séance, pour les noms génériques. |
 | `/reglages/coureur` | Les cinq zones cardio (celles de la montre Garmin, du compte Strava, ou calculées sur la FC max), FC max (estimée ou saisie), objectif, seuil d'usure des chaussures. |
 | `/reglages/notifications` | Notifications sur le téléphone et par sorte. |
-| `/reglages/apparence` | Les six thèmes et la personnalisation (couleur, arrondis, police, fond animé). |
+| `/reglages/apparence` | Sombre, Clair ou Auto, et la légende des couleurs. |
 | `/historique` | Tout ce qui a été modifié sur Strava, avec annulation. |
 | `/connexion`, `/connexion/garmin`, `/connexion/ia` | Connexions. |
 
@@ -75,7 +75,7 @@ Anciennes adresses (redirigées, côté serveur et navigateur, règles dans `sha
 
 ## Navigation
 
-- **Téléphone et tablette** : barre du bas à deux faces qui pivote. Face avant : les trois onglets. En arrivant sur un écran à rubriques (Journal, Progression), elle pivote vers ses rubriques ; à gauche, les deux autres onglets en petit. Les réglages n'ont pas de rubriques dans la barre.
+- **Téléphone et tablette** : barre du bas à trois onglets. Les rubriques d'un écran sont dans l'écran ; l'avatar mène aux réglages et aux notifications.
 - **Ordinateur** (dès 1080 px) : barre latérale, rubriques dépliées sous l'onglet ouvert ; en bas Notifications, Réglages, version.
 
 ## Où sont les règles
@@ -99,9 +99,9 @@ La logique pure vit dans `shared/utils/` (partagée navigateur et serveur) et a 
 
 ## Thèmes
 
-Six thèmes, au choix dans Réglages → Apparence (gardé dans un cookie) : **Néon** (par défaut), **Carbone** (angles vifs), **Papier** (clair), **Abysse**, **Rétro 84**, **Trail**, plus des réglages sur mesure (couleur, arrondis, police, fond animé).
+Trois apparences, au choix dans Réglages → Apparence (gardé dans un cookie) : **Auto** (celle du téléphone, par défaut), **Sombre**, **Clair**. Une teinte vive dit toujours un type de séance ; tout le reste est à l'encre ou en gris.
 
-Les composants n'utilisent aucune couleur, police ni arrondi en dur : tout passe par les variables de `app/assets/css/themes.css`. Pour ajouter un thème, copie un bloc `[data-theme='…']`, change ses variables et ajoute-le dans `THEMES` (`app/composables/useTheme.ts`).
+Les composants n'utilisent aucune couleur, police ni arrondi en dur : tout passe par les variables de `app/assets/css/themes.css`.
 
 ## Structure
 
@@ -142,4 +142,4 @@ Les messages de commit suivent [Conventional Commits](https://www.conventionalco
 
 Le titre d'un `feat:` ou `fix:` est affiché tel quel dans la fenêtre « Quoi de neuf » : écris-le pour les coureurs, sans jargon.
 
-Avant de pousser : `npx nuxi typecheck`, `npm test`, `npx nuxt build`, puis des captures en démo aux trois tailles (390, 820 et 1440 px), au moins en Néon, Carbone et Papier.
+Avant de pousser : `npx nuxi typecheck`, `npm test`, `npx nuxt build`, puis des captures en démo aux trois tailles (390, 820 et 1440 px), en Sombre et en Clair.

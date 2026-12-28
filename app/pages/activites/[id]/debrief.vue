@@ -1,12 +1,10 @@
 <script setup lang="ts">
 /*
- * Le Débrief : un seul écran pour boucler une course. Cinq temps reliés par un fil :
- * la séance (prévu / fait, issue, type), le ressenti, l'analyse, le titre, et l'aperçu « Sur Strava »
- * qui publie le tout d'un seul envoi (useActivities().publishDebrief). Tout ce qui est saisi est gardé
- * au fur et à mesure (useDebriefs, brouillon) : fermer puis rouvrir retrouve tout.
- * Règles (texte publié, libellés, titre proposé) : shared/utils/debrief.ts.
+ * Débrief d'une course, pensé pour tenir en un écran : le résultat (déjà proposé), la note d'effort, quelques
+ * mots, le titre, « Publier ». Le reste est replié : analyse par l'IA, type et séance reliée, source et idées de
+ * titre, aperçu de ce qui part sur Strava. Chaque saisie est gardée tout de suite (brouillon).
  */
-import { X, Check, ChevronDown, Sparkles, RefreshCw, Gauge, HeartPulse, Lightbulb, ArrowRight, CalendarClock, Clock, Pencil } from 'lucide-vue-next'
+import { X, Check, Sparkles, RefreshCw, Gauge, HeartPulse, Lightbulb, ChevronRight } from 'lucide-vue-next'
 import type { Outcome } from '#shared/utils/compliance'
 import type { Debrief, DebriefParts } from '#shared/utils/debrief'
 import type { RunType } from '#shared/utils/runs'
@@ -55,7 +53,6 @@ const outcome = computed<Outcome>({
 })
 
 // Séances prévues à trois jours autour de la course, pour corriger la séance reliée
-const choosing = ref(false)
 const nearby = computed(() => {
   if (!a.value) return []
   const t = Date.parse(`${a.value.localDate}T12:00:00Z`)
@@ -67,7 +64,6 @@ const chosenPlan = computed(() => {
 })
 function choosePlan(planId: string) {
   patch({ planId })
-  choosing.value = false
 }
 
 const TYPES: RunType[] = ['easy', 'long', 'interval', 'tempo', 'recovery', 'race']
@@ -122,9 +118,9 @@ async function runAnalysis() {
   }
 }
 const FINDING = {
-  ok: { icon: Gauge, color: 'var(--ok)' },
-  ko: { icon: HeartPulse, color: 'var(--ko)' },
-  tip: { icon: Lightbulb, color: 'var(--accent-text)' },
+  ok: Gauge,
+  ko: HeartPulse,
+  tip: Lightbulb,
 }
 const aiReturn = computed(() => `/connexion/ia?retour=${encodeURIComponent(`/activites/${id.value}/debrief`)}`)
 
@@ -423,16 +419,19 @@ async function noDebrief() {
   show('Cette course ne réclame plus de débrief')
 }
 
-/* ───── Avancement ───── */
+/* ───── Résumés des rubriques repliées ───── */
 
-const filled = computed(() => [
-  Boolean(outcome.value),
-  rpe.value !== null,
-  Boolean(analysis.value),
-  built.value.ok,
-  upToDate.value,
-])
-const filledCount = computed(() => filled.value.filter(Boolean).length)
+const aiLine = computed(() => {
+  if (!aiConnected.value) return 'Désactivée'
+  if (aiState.value === 'loading') return 'En cours…'
+  if (aiState.value === 'error') return 'À relancer'
+  return analysis.value ? 'Faite' : 'À lancer'
+})
+const reps = computed(() => (result.value?.basis === 'reps' && result.value.plannedReps && result.value.plannedReps <= 24 ? { done: result.value.doneReps ?? 0, of: result.value.plannedReps } : null))
+const resultLine = computed(() => {
+  if (reps.value) return `${reps.value.done} effort${reps.value.done > 1 ? 's' : ''} sur ${reps.value.of}`
+  return result.value?.summary ?? 'Comment ça s’est passé ?'
+})
 
 const dateLine = computed(() => {
   const r = a.value
@@ -440,132 +439,34 @@ const dateLine = computed(() => {
   const place = placeLabel(r)
   return `${formatDay(r.startedAt)} · ${formatTime(r.startedAt)}${place ? ` · ${place}` : ''}`
 })
-const resultBig = computed(() => {
-  const s = result.value?.summary
-  if (!s) return null
-  const m = s.match(/^(\S+)\s+(.*)$/)
-  return m ? { n: m[1]!, rest: m[2]! } : { n: s, rest: '' }
-})
 </script>
 
 <template>
-  <div class="stack stack--wide debrief">
+  <div class="stack debrief">
     <RunPending v-if="state !== 'ready' || !a" :state="state === 'missing' ? 'missing' : 'loading'" />
     <template v-else>
-      <!-- En-tête -->
       <header class="dh">
-        <NuxtLink :to="courseLink" class="close" aria-label="Fermer le débrief"><X :size="22" aria-hidden="true" /></NuxtLink>
-        <div class="dh-title">
-          <p class="eyebrow">Fin de séance</p>
-          <h1 class="h1">Débrief</h1>
+        <div>
+          <h1 class="h1 h1--xl">Débrief</h1>
+          <p class="label">{{ displayTitle(a).title }}</p>
+          <p class="label">{{ dateLine }}</p>
         </div>
-        <div class="progress" role="img" :aria-label="`${filledCount} étapes sur 5 renseignées`">
-          <span class="label">{{ filledCount }}/5</span>
-          <span class="segs" aria-hidden="true"><span v-for="(f, i) in filled" :key="i" :class="{ on: f }" /></span>
-        </div>
+        <NuxtLink :to="courseLink" class="close" aria-label="Fermer, débriefer plus tard"><X :size="26" aria-hidden="true" /></NuxtLink>
       </header>
 
-      <!-- Rappel de la course -->
-      <section class="card recap" aria-label="La course">
-        <span class="thumb" :style="{ '--c': RUN_TYPES[a.type].color }">
-          <RunThumb :activity="a" />
-        </span>
-        <div class="recap-main">
-          <p class="title recap-title">{{ displayTitle(a).title }}</p>
-          <p class="label">{{ dateLine }}</p>
-          <dl class="recap-nums">
-            <div><dt class="sr-only">Distance</dt><dd><span class="num">{{ formatKm(a.distanceKm) }}</span> km</dd></div>
-            <div><dt class="sr-only">Durée</dt><dd><span class="num">{{ formatDuration(a.durationSec) }}</span></dd></div>
-            <div><dt class="sr-only">Allure</dt><dd><span class="num">{{ formatPace(a.durationSec, a.distanceKm) }}</span> /km</dd></div>
-          </dl>
+      <section class="part" aria-labelledby="s1">
+        <h2 id="s1" class="h2">{{ resultLine }}</h2>
+        <div v-if="reps" class="reps" role="img" :aria-label="`${reps.done} efforts faits sur ${reps.of}`">
+          <span v-for="k in reps.of" :key="k" :class="{ on: k <= reps.done }" :style="{ '--c': laneColor(a.type) }" />
         </div>
+        <OutcomePicker v-model="outcome" />
       </section>
 
-      <div class="dgrid">
-        <div class="flow">
-          <!-- 1 · La séance -->
-          <section class="step" :class="{ filled: filled[0], next: filled[0] }" aria-labelledby="s1">
-            <span class="mark" aria-hidden="true"><Check v-if="filled[0]" :size="15" /><span v-else>1</span></span>
-            <h2 id="s1" class="step-title"><span class="sr-only">Étape 1 : </span>La séance</h2>
-            <div class="card card--pad step-body s-seance">
-              <div class="s-plan">
-                <template v-if="session">
-                  <p class="plan-eyebrow">
-                    <span class="eyebrow">Prévu</span>
-                    <span v-if="session.provider" class="provider">{{ session.provider }}</span>
-                    <span v-else-if="session.synthetic" class="provider">D’après ta montre</span>
-                  </p>
-                  <p class="plan-title">{{ session.title }}</p>
-                  <p v-if="sessionSteps.length" class="label">{{ stepsSummary(sessionSteps) }}</p>
-                  <PlanVsDone :steps="result?.steps?.length ? result.steps : null" :blocks="session.blocks" />
-                  <p v-if="resultBig" class="big-result">
-                    <span class="num">{{ resultBig.n }}</span> <span class="rest">{{ resultBig.rest }}</span>
-                  </p>
-                </template>
-                <template v-else>
-                  <p class="plan-eyebrow"><span class="eyebrow">Séance libre</span></p>
-                  <p class="plan-title">Hors plan</p>
-                  <p class="fine">Aucune séance prévue n’est reliée à cette course.</p>
-                </template>
-
-                <button
-                  type="button"
-                  class="link swap"
-                  :aria-expanded="choosing"
-                  aria-controls="plan-choices"
-                  @click="choosing = !choosing"
-                >
-                  <CalendarClock :size="16" aria-hidden="true" />
-                  {{ session ? 'Ce n’était pas cette séance' : 'Choisir la séance prévue' }}
-                  <ChevronDown :size="16" :class="{ up: choosing }" aria-hidden="true" />
-                </button>
-                <fieldset v-show="choosing" id="plan-choices" class="choices">
-                  <legend class="sr-only">Séance prévue de cette course</legend>
-                  <label v-for="s in nearby" :key="s.id" class="choice">
-                    <input class="radio" type="radio" name="plan" :value="s.id" :checked="chosenPlan === s.id" @change="choosePlan(s.id)">
-                    <span class="row__main">
-                      <span class="title">{{ s.title }}</span>
-                      <span class="label">{{ formatDay(`${s.date}T12:00:00Z`) }}</span>
-                    </span>
-                  </label>
-                  <label class="choice">
-                    <input class="radio" type="radio" name="plan" value="none" :checked="chosenPlan === 'none'" @change="choosePlan('none')">
-                    <span class="row__main"><span class="title">Séance libre (hors plan)</span></span>
-                  </label>
-                </fieldset>
-              </div>
-
-              <div class="s-outcome">
-                <p class="sub-title">Issue</p>
-                <OutcomePicker v-model="outcome" />
-                <p class="fine">{{ result ? 'Proposé d’après tes tours. Change-le si ça ne correspond pas.' : 'Rien à comparer : « Faite » par défaut. Change-le si besoin.' }}</p>
-
-                <p class="sub-title">Type de séance</p>
-                <div class="types" role="group" aria-label="Type de séance">
-                  <button
-                    v-for="t in TYPES"
-                    :key="t"
-                    type="button"
-                    class="pill"
-                    :style="{ '--c': RUN_TYPES[t].color }"
-                    :aria-pressed="a.type === t"
-                    @click="chooseType(t)"
-                  >
-                    <span class="dot" aria-hidden="true" />{{ RUN_TYPES[t].label }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 2 · Ton ressenti -->
-          <section class="step" :class="{ filled: filled[1] }" aria-labelledby="s2">
-            <span class="mark" aria-hidden="true"><Check v-if="filled[1]" :size="15" /><span v-else>2</span></span>
-            <h2 id="s2" class="step-title"><span class="sr-only">Étape 2 : </span>Ton ressenti</h2>
-            <div class="card card--pad step-body s-feel">
-              <RpeScale v-model="rpe" />
-              <div class="note-wrap">
-                <label for="note" class="sub-title">Quelques mots sur ta séance (facultatif)</label>
+      <section class="part" aria-labelledby="s2">
+        <h2 id="s2" class="h2">C’était dur ?</h2>
+        <RpeScale v-model="rpe" />
+        <div class="note-wrap">
+          <label for="note" class="sub-title">Quelques mots sur ta séance (facultatif)</label>
                 <textarea
                   id="note"
                   ref="noteField"
@@ -576,16 +477,45 @@ const resultBig = computed(() => {
                   placeholder="Jambes, sensations, conditions…"
                   @input="fit"
                 />
-                <span class="count label" aria-live="polite">{{ note.length }}/{{ MAX_NOTE }}</span>
-              </div>
-            </div>
-          </section>
+        </div>
+      </section>
 
-          <!-- 3 · L'analyse -->
-          <section class="step" :class="{ filled: filled[2] }" aria-labelledby="s3">
-            <span class="mark" aria-hidden="true"><Check v-if="filled[2]" :size="15" /><span v-else>3</span></span>
-            <h2 id="s3" class="step-title"><span class="sr-only">Étape 3 : </span>L’analyse</h2>
-            <div class="card card--pad step-body s-ai">
+      <section class="part" aria-labelledby="s4">
+        <h2 id="s4" class="h2"><label for="title-field">Titre sur Strava</label></h2>
+        <div class="t-box" :class="{ empty: !built.ok }" @click="focusTitle">
+                  <!-- Le champ grandit avec le texte : un long titre reste lisible en entier (la copie invisible lui donne sa hauteur) -->
+                  <div class="t-grow" :data-copy="titleShown">
+                    <textarea
+                      id="title-field"
+                      ref="titleField"
+                      v-model="titlePart"
+                      class="t-field"
+                      rows="1"
+                      :maxlength="TITLE_MAX"
+                      autocomplete="off"
+                      autocapitalize="sentences"
+                      enterkeyhint="done"
+                      placeholder="Écris ton titre"
+                      aria-describedby="title-help"
+                      @input="mirrorTitle"
+                      @change="adoptTypedTags"
+                      @keydown.enter="endTitle"
+                    />
+                  </div>
+                  <button v-if="titlePart" type="button" class="t-clear" aria-label="Effacer le titre" @click="clearTitle">
+                    <X :size="18" aria-hidden="true" />
+                  </button>
+                </div>
+                <p id="title-help" class="fine t-help">
+                  <template v-if="built.ok">Écris ce que tu veux : les propositions ne sont que des raccourcis.</template>
+                  <span v-else class="t-need" role="status">Écris un titre pour pouvoir publier.</span>
+                </p>
+        <p v-if="convention.enabled.value && finalTitle" class="fine" aria-live="polite">Publié sous « {{ finalTitle }} »</p>
+      </section>
+
+      <div class="lines">
+        <AppFold title="Analyse par l’IA" :value="aiLine" :open="Boolean(analysis)">
+          <div class="fold-stack">
               <template v-if="aiState === 'loading'">
                 <p class="thinking"><Sparkles :size="18" aria-hidden="true" /> Analyse en cours…</p>
               </template>
@@ -593,8 +523,8 @@ const resultBig = computed(() => {
                 <p class="verdict">{{ analysis.verdict }}</p>
                 <ul class="findings">
                   <li v-for="f in analysis.findings" :key="f.title" class="finding">
-                    <span class="tile" :style="{ '--tile': FINDING[f.kind]?.color ?? 'var(--accent-text)' }" aria-hidden="true">
-                      <component :is="FINDING[f.kind]?.icon ?? Lightbulb" :size="20" />
+                    <span class="tile" aria-hidden="true">
+                      <component :is="FINDING[f.kind] ?? Lightbulb" :size="20" />
                     </span>
                     <span class="row__main">
                       <span class="title">{{ f.title }}</span>
@@ -625,53 +555,51 @@ const resultBig = computed(() => {
                 </div>
               </template>
               <NuxtLink v-else :to="aiReturn" class="invite">
-                <span class="spark" aria-hidden="true"><Sparkles :size="18" /></span>
                 <span class="row__main">
                   <span class="title">Active l’IA pour une lecture de ta séance.</span>
                   <span class="fine">C’est gratuit avec Gemini. Tu peux publier sans analyse.</span>
                 </span>
-                <ArrowRight :size="18" aria-hidden="true" />
+                <ChevronRight :size="18" aria-hidden="true" />
               </NuxtLink>
-            </div>
-          </section>
-
-          <!-- 4 · Le titre -->
-          <section class="step" :class="{ filled: filled[3] }" aria-labelledby="s4">
-            <span class="mark" aria-hidden="true"><Check v-if="filled[3]" :size="15" /><span v-else>4</span></span>
-            <h2 id="s4" class="step-title"><span class="sr-only">Étape 4 : </span>Le titre</h2>
-            <div class="card card--pad step-body s-title">
-              <div class="t-main">
-                <label for="title-field" class="sub-title">Ton titre</label>
-                <div class="t-box" :class="{ empty: !built.ok }" @click="focusTitle">
-                  <Pencil class="t-ico" :size="18" aria-hidden="true" />
-                  <!-- Le champ grandit avec le texte : un long titre reste lisible en entier (la copie invisible lui donne sa hauteur) -->
-                  <div class="t-grow" :data-copy="titleShown">
-                    <textarea
-                      id="title-field"
-                      ref="titleField"
-                      v-model="titlePart"
-                      class="t-field"
-                      rows="1"
-                      :maxlength="TITLE_MAX"
-                      autocomplete="off"
-                      autocapitalize="sentences"
-                      enterkeyhint="done"
-                      placeholder="Écris ton titre"
-                      aria-describedby="title-help"
-                      @input="mirrorTitle"
-                      @change="adoptTypedTags"
-                      @keydown.enter="endTitle"
-                    />
-                  </div>
-                  <button v-if="titlePart" type="button" class="t-clear" aria-label="Effacer le titre" @click="clearTitle">
-                    <X :size="18" aria-hidden="true" />
+          </div>
+        </AppFold>
+        <AppFold title="Type et séance reliée" :value="RUN_TYPES[a.type].label">
+          <div class="fold-stack">
+            <p class="sub-title">Type de séance</p>
+            <div class="types" role="group" aria-label="Type de séance">
+                  <button
+                    v-for="t in TYPES"
+                    :key="t"
+                    type="button"
+                    class="pill"
+                    :style="{ '--c': RUN_TYPES[t].color }"
+                    :aria-pressed="a.type === t"
+                    @click="chooseType(t)"
+                  >
+                    <span class="dot" aria-hidden="true" />{{ RUN_TYPES[t].label }}
                   </button>
                 </div>
-                <p id="title-help" class="fine t-help">
-                  <template v-if="built.ok">Écris ce que tu veux : les propositions ne sont que des raccourcis.</template>
-                  <span v-else class="t-need" role="status">Écris un titre pour pouvoir publier.</span>
-                </p>
-                <template v-if="convention.enabled.value">
+            <p class="sub-title">Séance prévue</p>
+            <p v-if="session && sessionSteps.length" class="fine">{{ session.title }} : {{ stepsSummary(sessionSteps) }}</p>
+            <fieldset class="choices">
+                  <legend class="sr-only">Séance prévue de cette course</legend>
+                  <label v-for="s in nearby" :key="s.id" class="choice">
+                    <input class="radio" type="radio" name="plan" :value="s.id" :checked="chosenPlan === s.id" @change="choosePlan(s.id)">
+                    <span class="row__main">
+                      <span class="title">{{ s.title }}</span>
+                      <span class="label">{{ formatDay(`${s.date}T12:00:00Z`) }}</span>
+                    </span>
+                  </label>
+                  <label class="choice">
+                    <input class="radio" type="radio" name="plan" value="none" :checked="chosenPlan === 'none'" @change="choosePlan('none')">
+                    <span class="row__main"><span class="title">Séance libre (hors plan)</span></span>
+                  </label>
+                </fieldset>
+          </div>
+        </AppFold>
+        <AppFold :title="convention.enabled.value ? 'Source et idées de titre' : 'Idées de titre'" :value="convention.enabled.value ? source || 'Aucune' : ''">
+          <div class="fold-stack">
+            <template v-if="convention.enabled.value">
                   <p class="sub-title">Source</p>
                   <div class="sources" role="group" aria-label="Source de la séance">
                     <button
@@ -694,12 +622,8 @@ const resultBig = computed(() => {
                     </span>
                     <ToggleSwitch v-model="fail" label="Marquer la séance comme ratée" />
                   </div>
-                  <p class="sub-title">Sur Strava, ça donnera</p>
-                  <p class="t-final" aria-live="polite"><span class="sr-only">Titre complet : </span>{{ finalTitle || '…' }}</p>
-                </template>
-              </div>
-              <div class="t-ideas">
-                <p class="sub-title">Ou reprends une proposition</p>
+            </template>
+                <p class="sub-title">Reprendre une proposition</p>
                 <div class="props">
                   <button v-for="p in proposals" :key="p.label" type="button" class="prop" :class="{ on: titlePart === p.text }" @click="titlePart = p.text">
                     <span class="prop-k">{{ p.label }}</span>
@@ -720,16 +644,10 @@ const resultBig = computed(() => {
                     {{ ideasState === 'loading' ? 'Recherche d’idées…' : ideasState === 'error' ? 'Réessayer' : ideasLoaded ? 'Trois autres idées' : 'Idées de l’IA' }}
                   </button>
                 </template>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <!-- 5 · Sur Strava -->
-        <aside class="side">
-          <section class="step step--last" :class="{ filled: filled[4] }" aria-labelledby="s5">
-            <span class="mark" aria-hidden="true"><Check v-if="filled[4]" :size="15" /><span v-else>5</span></span>
-            <h2 id="s5" class="step-title"><span class="sr-only">Étape 5 : </span>Sur Strava</h2>
+          </div>
+        </AppFold>
+        <AppFold title="Aperçu et texte ajouté" value="">
+          <div class="fold-stack">
             <article class="post" aria-label="Aperçu de la publication sur Strava">
               <header class="post-head">
                 <BrandMark brand="strava" :size="30" />
@@ -765,30 +683,24 @@ const resultBig = computed(() => {
                 <Check v-if="parts[p.key]" :size="14" aria-hidden="true" />{{ p.label }}
               </button>
             </div>
+          </div>
+        </AppFold>
+      </div>
+
             <p v-if="overflow" class="err" role="alert">Ta description Strava est trop longue pour y ajouter ce texte. Coupe des parties, ou raccourcis-la sur Strava.</p>
             <p v-if="!built.ok" class="fine need-title">
               Il manque un titre pour publier.
               <button type="button" class="link" @click="goTitle">Écrire mon titre</button>
             </p>
+      <div class="others">
 
-            <button type="button" class="btn btn--primary side-publish" :disabled="!canPublish" @click="publish">
-              {{ publishLabel }}
-              <component :is="upToDate ? Check : ArrowRight" :size="20" aria-hidden="true" />
-            </button>
-            <div class="others">
               <button type="button" class="link" @click="keepPrivate">Enregistrer sans publier</button>
               <button type="button" class="link quiet" @click="noDebrief">Ne pas débriefer cette course</button>
             </div>
-          </section>
-        </aside>
-      </div>
 
-      <!-- Barre d'action (téléphone et tablette) -->
       <div class="actionbar">
-        <NuxtLink :to="courseLink" class="btn btn--secondary later"><Clock :size="18" aria-hidden="true" /> Plus tard</NuxtLink>
         <button type="button" class="btn btn--primary" :disabled="!canPublish" @click="publish">
-          {{ publishLabel }}
-          <component :is="upToDate ? Check : ArrowRight" :size="20" aria-hidden="true" />
+          {{ publishLabel }}<Check v-if="upToDate" :size="20" aria-hidden="true" />
         </button>
       </div>
 
@@ -808,15 +720,22 @@ const resultBig = computed(() => {
 
 <style scoped>
 .debrief {
-  --rail: 40px;
-  gap: 18px;
+  gap: 28px;
+  max-width: 560px;
 }
 
-/* ── En-tête ── */
 .dh {
   display: flex;
-  align-items: center;
-  gap: 14px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dh .label:first-of-type {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .close {
@@ -825,300 +744,103 @@ const resultBig = computed(() => {
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  border-radius: var(--r-knob);
-  color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--surface-border);
-  transition: transform 0.15s var(--ease-spring);
+  margin-right: -10px;
 }
 
-.close:active {
-  transform: scale(0.92);
-}
-
-.dh-title {
-  flex: 1;
-  min-width: 0;
-}
-
-.dh-title .eyebrow {
-  color: var(--accent-text);
-}
-
-.progress {
+.part {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+  gap: 14px;
 }
 
-.segs {
+.reps {
   display: flex;
   gap: 3px;
-}
-
-.segs span {
-  width: 12px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line-strong);
-  transition: background 0.3s ease;
-}
-
-.segs span.on {
-  background: var(--accent-text);
-}
-
-/* ── Rappel de la course ── */
-.recap {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 16px 12px 12px;
-}
-
-.thumb {
-  flex-shrink: 0;
-  width: 64px;
-  height: 64px;
-  padding: 8px;
-  border-radius: var(--r-ctrl);
-  background:
-    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%),
-    var(--surface-2);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent);
-}
-
-.recap-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.recap-title {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 17px;
-}
-
-.recap-nums {
-  display: flex;
-  gap: 14px;
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.recap-nums dd {
-  margin: 0;
-}
-
-.recap-nums .num {
-  font-size: 17px;
-  color: var(--ink);
-}
-
-/* ── Le fil : cinq temps reliés ── */
-.dgrid {
-  display: flex;
-  flex-direction: column;
-}
-
-.flow {
-  display: flex;
-  flex-direction: column;
-}
-
-.step {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 0 0 26px var(--rail);
-  animation: rise 0.5s var(--ease-out) backwards;
-}
-
-.flow .step:nth-child(2) { animation-delay: 60ms; }
-.flow .step:nth-child(3) { animation-delay: 120ms; }
-.flow .step:nth-child(4) { animation-delay: 180ms; }
-.side .step { animation-delay: 240ms; }
-
-/* Le fil : du repère de cette étape jusqu'au suivant ; parcouru, il prend l'accent */
-.step::before {
-  content: '';
-  position: absolute;
-  top: 34px;
-  bottom: -2px;
-  left: 14px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--line-strong);
-  transition: background 0.4s ease;
-}
-
-.step.filled::before {
-  background: linear-gradient(180deg, var(--accent-text), color-mix(in srgb, var(--accent-text) 30%, var(--line-strong)));
-}
-
-.step--last::before {
-  display: none;
-}
-
-.mark {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 30px;
   height: 30px;
-  border-radius: var(--r-knob);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--muted);
-  background: var(--bg);
-  box-shadow: inset 0 0 0 2px var(--line-strong);
-  transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.step.filled .mark {
-  color: var(--on-select);
-  background: var(--accent-text);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-text) 22%, transparent), 0 0 18px -2px var(--accent-text);
-  animation: pop 0.45s var(--ease-spring);
+.reps span {
+  flex: 1;
+  background: var(--calm-1);
 }
 
-.step-title {
-  display: flex;
-  align-items: center;
-  min-height: 30px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  font-size: 21px;
-  letter-spacing: var(--tracking-display);
-  line-height: 1.1;
+.reps span.on {
+  background: var(--c);
 }
 
-.step-body {
+.note-wrap {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.step-body.card--pad {
-  padding: 18px 16px;
+  gap: 8px;
 }
 
 .sub-title {
   margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.fine {
-  margin: 0;
-}
-
-.err {
-  margin: 0;
-  color: var(--ko);
+  font-size: 16px;
   font-weight: 600;
-  font-size: 15px;
 }
 
-/* ── 1 · La séance ── */
-.s-plan,
-.s-outcome {
+.note-wrap .sub-title {
+  font-weight: 500;
+}
+
+.note,
+.t-box {
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-ctrl);
+  background: transparent;
+  color: var(--ink);
+}
+
+.note {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 17px;
+  resize: none;
+}
+
+.t-box {
+  display: flex;
+  align-items: flex-start;
+  padding: 0 2px 0 14px;
+  cursor: text;
+}
+
+.note:focus,
+.t-box:focus-within {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.t-box.empty:not(:focus-within) {
+  border-color: var(--ko);
+}
+
+.t-help {
+  margin-top: -4px;
+}
+
+.fold-stack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.plan-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-
-.plan-eyebrow .eyebrow {
-  color: var(--accent-text);
-}
-
-.provider {
-  padding: 2px 8px;
-  border-radius: var(--r-pill);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-2);
-  background: var(--surface-2);
-}
-
-.plan-title {
-  margin: -4px 0 0;
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  font-size: 26px;
-  line-height: 1.08;
-  letter-spacing: var(--tracking-display);
-}
-
-.big-result {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 4px 0 0;
-}
-
-.big-result .num {
-  font-size: 44px;
-}
-
-.big-result .rest {
-  font-family: var(--font-display);
-  font-weight: var(--title-weight);
-  font-size: 18px;
-  color: var(--ink-2);
-}
-
-.swap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 0;
-}
-
-.swap .up {
-  transform: rotate(180deg);
+  align-items: stretch;
+  gap: 14px;
 }
 
 .choices {
-  display: flex;
-  flex-direction: column;
   margin: 0;
-  padding: 4px 0;
+  padding: 0;
   border: 0;
-  border-top: 1px solid var(--line);
-  min-width: 0;
 }
 
 .choice {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 52px;
-  padding: 6px 0;
+  min-height: 56px;
+  padding: 8px 0;
   cursor: pointer;
 }
 
@@ -1126,194 +848,62 @@ const resultBig = computed(() => {
   border-top: 1px solid var(--line);
 }
 
-.s-outcome .sub-title:not(:first-child) {
-  margin-top: 8px;
-}
-
 .types,
 .sources,
 .parts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 40px;
+  gap: 8px;
+  min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-ctrl);
   background: transparent;
-  color: var(--ink-2);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
-}
-
-/* Zone tactile de 44 px autour d'une pastille de 40 px */
-.pill {
-  position: relative;
-}
-
-.pill::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-}
-
-.pill:active {
-  transform: scale(0.96);
 }
 
 .pill .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 12px;
+  height: 12px;
   background: var(--c);
 }
 
 .pill[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--select);
-  color: var(--on-select);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
-.types .pill[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--c) 20%, transparent);
-  border-color: var(--c);
-  color: var(--ink);
-}
-
-.pill--tag {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.04em;
-}
-
-/* Bascule « séance ratée », séparée des sources */
 .fail-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--r-ctrl);
-  border: 1px solid var(--line);
-  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.fail-row.on {
-  border-color: color-mix(in srgb, var(--ko) 45%, transparent);
-  background: color-mix(in srgb, var(--ko) 8%, transparent);
-}
-
-.fail-label {
-  font-weight: 600;
-  font-size: 15px;
-}
-
+.fail-label,
 .fail-tag {
-  font-family: var(--font-mono);
-  color: var(--ko);
-}
-
-/* Parties du texte : discrètes, elles ne concurrencent jamais « Publier sur Strava » */
-.parts .pill {
-  min-height: 36px;
-  padding: 0 12px;
-  border-color: var(--line);
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.parts .pill::after {
-  inset: -4px;
-}
-
-.parts .pill[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink);
-}
-
-.parts .pill[aria-pressed='true'] svg {
-  color: var(--ok);
-}
-
-.parts-title {
-  margin-top: 4px;
-}
-
-/* ── 2 · Ressenti ── */
-.note-wrap {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.note {
-  width: 100%;
-  min-height: 64px;
-  padding: 12px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-ctrl);
-  background: color-mix(in srgb, var(--bg) 40%, transparent);
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-  line-height: 1.45;
-  resize: none;
-  overflow: hidden;
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-
-.note:focus {
-  border-color: var(--focus);
-}
-
-.note::placeholder {
-  color: var(--muted);
-}
-
-.count {
-  align-self: flex-end;
-  font-size: 12px;
-}
-
-/* ── 3 · Analyse ── */
-.thinking {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--accent-text);
   font-weight: 600;
-  animation: breathe 1.1s ease-in-out infinite alternate;
-}
-
-@keyframes breathe {
-  to {
-    opacity: 0.45;
-  }
 }
 
 .verdict {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--title-weight);
-  font-size: 19px;
-  line-height: 1.3;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .findings {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1325,121 +915,150 @@ const resultBig = computed(() => {
   gap: 12px;
 }
 
-.finding .title {
-  white-space: normal;
-}
-
-.f-text {
-  font-size: 15px;
-  color: var(--ink-2);
-}
-
-.ai-go {
-  min-height: 52px;
-}
-
-.ai-go svg {
-  color: var(--accent-text);
-}
-
 .relaunch,
 .ideas-go {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   align-self: flex-start;
-  min-height: 44px;
-  padding: 0;
-}
-
-.share {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
 }
 
 .invite {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
-  color: var(--ink);
 }
 
-.invite .title {
-  white-space: normal;
-}
-
-.invite > svg {
-  flex-shrink: 0;
-  color: var(--accent-text);
-}
-
-.spark {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-ctrl);
-  color: var(--on-primary);
-  background: var(--primary);
-}
-
-/* ── 4 · Titre ── */
-.t-main,
-.t-ideas {
+.props {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-width: 0;
+  gap: 8px;
 }
 
-/* Un vrai champ, reconnaissable d'un coup d'œil : même cadre que la note, un crayon, un bouton pour tout effacer */
-.t-box {
+.prop {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 0 4px 0 14px;
-  border: 1.5px solid var(--line-strong);
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 2px solid var(--line-strong);
   border-radius: var(--r-ctrl);
-  background: color-mix(in srgb, var(--bg) 40%, transparent);
-  cursor: text;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background: none;
+  text-align: left;
+  cursor: pointer;
 }
 
-.t-box:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent);
+.prop.on {
+  border-color: var(--ink);
 }
 
-.t-box.empty:not(:focus-within) {
-  border-color: var(--ko);
-}
-
-/* Crayon et croix restent alignés sur la première ligne quand le titre passe à la ligne */
-.t-ico {
-  flex: none;
-  margin-top: 19px;
+.prop-k {
+  font-size: 14px;
   color: var(--muted);
-  transition: color 0.2s ease;
 }
 
-.t-box:focus-within .t-ico {
-  color: var(--accent-text);
+.prop-v {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-/* Le champ et sa copie invisible occupent la même case : la copie, qui passe à la ligne comme lui, fixe la hauteur */
+.post {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.post-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.post-who,
+.part-k {
+  font-weight: 600;
+}
+
+.post-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.post-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.part-k {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.mine-text,
+.added-text {
+  margin: 0;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.post-stats {
+  display: flex;
+  gap: 20px;
+}
+
+.post-stats > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.post-stats .num {
+  font-size: 20px;
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.actionbar {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  margin: 0 -20px calc(-104px - env(safe-area-inset-bottom));
+  padding: 12px 20px calc(env(safe-area-inset-bottom) + 14px);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 720px) {
+  .actionbar {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+@media (min-width: 1080px) {
+  .actionbar {
+    margin-bottom: -72px;
+  }
+}
+
 .t-grow {
   flex: 1;
   min-width: 0;
   display: grid;
   color: var(--ink);
-  font-family: var(--font-display);
-  font-weight: var(--title-weight);
-  font-size: 20px;
+  font-weight: 500;
+  font-size: 18px;
   line-height: 28px;
   /* Un champ montre exactement ce qui est tapé : pas de « x » changé en « × » par la police */
   font-variant-ligatures: no-contextual;
@@ -1478,6 +1097,44 @@ const resultBig = computed(() => {
   appearance: none;
 }
 
+.err {
+  margin: 0;
+  color: var(--ko);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.note::placeholder {
+  color: var(--muted);
+}
+
+.thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--accent-text);
+  font-weight: 600;
+  animation: breathe 1.1s ease-in-out infinite alternate;
+}
+
+.finding .title {
+  white-space: normal;
+}
+
+.f-text {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
 .t-field::placeholder {
   color: var(--muted);
   font-weight: 500;
@@ -1499,216 +1156,9 @@ const resultBig = computed(() => {
   transition: color 0.2s ease, background 0.2s ease;
 }
 
-.t-clear:hover,
-.t-clear:focus-visible {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-.t-help {
-  margin-top: -4px;
-}
-
-/* Champ vide : une consigne tant que tu écris, une alerte seulement une fois le champ quitté */
 .t-need {
   color: var(--ink-2);
   font-weight: 600;
-}
-
-.t-box.empty:not(:focus-within) + .t-help .t-need {
-  color: var(--ko);
-}
-
-.need-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  color: var(--ko);
-}
-
-.t-main .sub-title:not(:first-child) {
-  margin-top: 8px;
-}
-
-.t-final {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: var(--r-ctrl);
-  background: var(--surface-2);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-
-.props {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.prop {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  min-height: 52px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctrl);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.prop.on {
-  border-color: var(--accent-text);
-  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
-}
-
-.prop-k {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.prop--ai .prop-k {
-  color: var(--accent-text);
-}
-
-.prop-v {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.styles {
-  margin-top: 2px;
-}
-
-/* ── 5 · Sur Strava : une vraie carte de publication ── */
-.post {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 16px 14px;
-  border-radius: var(--r-card);
-  border: 1px solid var(--surface-border);
-  background: var(--surface);
-  box-shadow: var(--surface-shadow), inset 0 3px 0 var(--strava);
-  overflow: hidden;
-}
-
-.post::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 90px;
-  background: radial-gradient(70% 100% at 0% 0%, color-mix(in srgb, var(--strava) 16%, transparent), transparent 70%);
-  pointer-events: none;
-}
-
-.post > * {
-  position: relative;
-  z-index: 1;
-}
-
-.post-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.post-who {
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.post-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  font-size: 22px;
-  line-height: 1.15;
-  letter-spacing: var(--tracking-display);
-  overflow-wrap: anywhere;
-}
-
-.post-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.part-k {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.mine-text {
-  margin: 0;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-}
-
-.added {
-  padding-left: 12px;
-  border-left: 2px solid var(--strava);
-}
-
-.added .part-k {
-  color: var(--strava);
-}
-
-.added-text {
-  margin: 0;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-.post-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.post-stats > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.post-stats .label {
-  font-size: 11px;
-}
-
-.post-stats .num {
-  font-size: 16px;
-}
-
-.parts .pill svg {
-  margin-left: -3px;
-}
-
-.others {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
 }
 
 .others .link {
@@ -1720,37 +1170,6 @@ const resultBig = computed(() => {
   font-weight: 500;
 }
 
-.side-publish {
-  display: none;
-}
-
-/* ── Barre d'action collée en bas ── */
-.actionbar {
-  position: fixed;
-  z-index: 20;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-  width: min(100%, 480px);
-  padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg) 88%, transparent) 26%, var(--bg));
-  animation: none;
-}
-
-.later {
-  width: auto;
-  padding: 0 16px;
-  gap: 8px;
-}
-
-.later svg {
-  color: var(--muted);
-}
-
-/* ── Confirmation ── */
 .success {
   position: fixed;
   z-index: 50;
@@ -1761,8 +1180,6 @@ const resultBig = computed(() => {
   justify-content: center;
   gap: 18px;
   background: color-mix(in srgb, var(--bg) 86%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   color: var(--ink);
 }
 
@@ -1797,12 +1214,6 @@ const resultBig = computed(() => {
   animation: draw 0.35s var(--ease-out) 0.4s forwards;
 }
 
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
 .done-enter-active {
   transition: opacity 0.25s ease;
 }
@@ -1811,89 +1222,15 @@ const resultBig = computed(() => {
   opacity: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tick circle,
-  .tick path {
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@keyframes draw {
+  to {
     stroke-dashoffset: 0;
-  }
-}
-
-/* ── Tablette : contenu élargi, chaque carte sur deux colonnes quand ça respire mieux ── */
-@media (min-width: 720px) {
-  .debrief {
-    max-width: 780px;
-    margin-inline: auto;
-  }
-
-  .actionbar {
-    width: min(100%, 780px);
-    padding-inline: 32px;
-  }
-
-  .s-seance,
-  .s-feel,
-  .s-title {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
-  }
-
-  .s-feel .note-wrap {
-    padding-top: 6px;
-  }
-}
-
-/* ── Ordinateur : les étapes à gauche, l'aperçu et les boutons à droite (collés en haut) ── */
-@media (min-width: 1080px) {
-  .debrief {
-    max-width: none;
-  }
-
-  .dgrid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
-    gap: 36px;
-    align-items: start;
-  }
-
-  /* La colonne de gauche est plus étroite qu'une tablette : retour à une seule colonne par carte */
-  .s-seance,
-  .s-feel,
-  .s-title {
-    display: flex;
-    align-items: stretch;
-  }
-
-  .s-feel .rpe,
-  .s-feel .note-wrap,
-  .s-title .t-main {
-    max-width: 560px;
-  }
-
-  .flow .step:last-child {
-    padding-bottom: 0;
-  }
-
-  .flow .step:last-child::before {
-    display: none;
-  }
-
-  .side {
-    position: sticky;
-    top: 24px;
-  }
-
-  .side .step {
-    padding-bottom: 0;
-  }
-
-  .side-publish {
-    display: inline-flex;
-  }
-
-  .actionbar {
-    display: none;
   }
 }
 </style>

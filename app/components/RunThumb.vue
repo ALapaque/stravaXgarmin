@@ -20,7 +20,7 @@ const TIER_MIX = [52, 68, 84, 100]
 </script>
 
 <template>
-  <RouteTrace v-if="hasRoute" :activity="activity" :draw="draw" :glow="draw" :width="width" />
+  <RouteTrace v-if="hasRoute" :activity="activity" :draw="draw" :width="width" />
   <svg v-else-if="bars.length > 1" class="mini" :class="{ draw }" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <rect
       v-for="(b, i) in bars"

@@ -81,10 +81,8 @@ const inSettings = computed(() => route.path.startsWith('/reglages') || route.pa
   gap: 28px;
   height: 100dvh;
   padding: 28px 16px 20px;
-  border-right: 1px solid var(--tab-border);
+  border-right: 1px solid var(--line);
   background: var(--tab-bg);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
   overflow-y: auto;
   animation: side-in 0.6s var(--ease-out) backwards;
 }
@@ -110,21 +108,18 @@ const inSettings = computed(() => route.path.startsWith('/reglages') || route.pa
 }
 
 .brand img {
-  border-radius: 10px;
+  border-radius: var(--r-ctrl);
 }
 
 .name {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: 19px;
-  letter-spacing: -0.03em;
+  font-size: 24px;
+  letter-spacing: 0;
 }
 
 .x {
-  background: var(--primary);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--type-interval);
 }
 
 .menu {
@@ -145,9 +140,9 @@ const inSettings = computed(() => route.path.startsWith('/reglages') || route.pa
   border: 0;
   border-radius: var(--r-ctrl);
   background: none;
-  color: var(--muted);
+  color: var(--ink-2);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -180,7 +175,6 @@ const inSettings = computed(() => route.path.startsWith('/reglages') || route.pa
 .item[aria-current='page'] .ic {
   background: var(--tab-active);
   color: var(--on-tab-active);
-  box-shadow: var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 /* Les rubriques se déplient sous la section ouverte */
@@ -242,8 +236,7 @@ const inSettings = computed(() => route.path.startsWith('/reglages') || route.pa
   height: 7px;
   margin-left: auto;
   border-radius: 50%;
-  background: var(--ko);
-  box-shadow: 0 0 8px var(--ko);
+  background: var(--type-interval);
 }
 
 .foot {
@@ -259,9 +252,9 @@ const inSettings = computed(() => route.path.startsWith('/reglages') || route.pa
   min-width: 22px;
   height: 22px;
   padding: 0 6px;
-  border-radius: 11px;
-  background: var(--ko);
-  color: var(--on-primary);
+  border-radius: var(--r-pill);
+  background: var(--type-interval);
+  color: var(--on-type);
   font-size: 12px;
   font-weight: 700;
 }
@@ -285,7 +278,6 @@ const inSettings = computed(() => route.path.startsWith('/reglages') || route.pa
 .settings[aria-current='page'] .avatar {
   background: var(--primary);
   color: var(--on-primary);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px color-mix(in srgb, var(--primary-solid) 60%, transparent);
 }
 
 .masked {

@@ -159,7 +159,7 @@ async function save() {
 
 .tag {
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);

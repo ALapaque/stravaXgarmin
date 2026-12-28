@@ -54,7 +54,7 @@ function reset() {
 
     <section v-for="t in types" :key="t" class="card card--pad rule" :class="{ off: !settings.naming.enabled }">
       <div class="rule-head">
-        <ActivityTile :type="t" />
+        <span class="swatch" :style="{ '--c': RUN_TYPES[t].color }" aria-hidden="true" />
         <label :for="`tpl-${t}`" class="title">{{ RUN_TYPES[t].label }}</label>
       </div>
       <input
@@ -137,7 +137,7 @@ function reset() {
 .token {
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--line-strong);
   background: transparent;
   color: var(--ink-2);

@@ -18,7 +18,7 @@ const aria = (w: RunsWeek) =>
 </script>
 
 <template>
-  <section class="card card--pad chart" aria-labelledby="runs-title">
+  <section class="chart" aria-labelledby="runs-title">
     <div class="section-head">
       <h2 id="runs-title" class="eyebrow">Courses par semaine</h2>
       <span class="label">repère : {{ RUNS_PER_WEEK }}</span>
@@ -29,7 +29,7 @@ const aria = (w: RunsWeek) =>
         <span class="zone" aria-hidden="true">
           <span class="b" :class="{ off: !w.runs }" :style="{ height: `${w.runs ? (w.runs / max) * 100 : 3}%` }" />
         </span>
-        <span class="l" aria-hidden="true">{{ w.current ? 'en cours' : label(w) }}</span>
+        <span class="l" aria-hidden="true">{{ w.current ? 'auj.' : label(w) }}</span>
       </li>
     </ol>
   </section>
@@ -45,7 +45,7 @@ const aria = (w: RunsWeek) =>
 .bars {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   height: 160px;
   margin: 0;
   padding: 0;
@@ -55,33 +55,29 @@ const aria = (w: RunsWeek) =>
 .wk {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 6px;
   min-width: 0;
+  text-align: center;
 }
 
 .v {
-  min-height: 15px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-2);
+  min-height: 18px;
+  font-size: 18px;
 }
 
 .zone {
   position: relative;
   flex: 1;
-  width: 100%;
   display: flex;
   align-items: flex-end;
-  justify-content: center;
 }
 
 /* Repère « 2 courses » à la même hauteur dans chaque colonne */
 .zone::before {
   content: '';
   position: absolute;
-  left: -3px;
-  right: -3px;
+  left: -4px;
+  right: -4px;
   bottom: var(--goal);
   border-top: 1px dashed var(--line-strong);
 }
@@ -89,35 +85,27 @@ const aria = (w: RunsWeek) =>
 .b {
   position: relative;
   width: 100%;
-  max-width: 30px;
-  border-radius: calc(var(--r-ctrl) / 2 + 2px) calc(var(--r-ctrl) / 2 + 2px) 2px 2px;
-  background: color-mix(in srgb, var(--type-long) 55%, transparent);
+  background: var(--calm-2);
   transform-origin: bottom;
-  animation: grow 0.7s var(--ease-spring) backwards;
-  animation-delay: calc(150ms + var(--i) * 50ms);
+  animation: grow 0.5s var(--ease-out) backwards;
 }
 
 .ok .b {
-  background: var(--type-long);
-}
-
-.now .b {
-  background: var(--primary);
+  background: var(--ink);
 }
 
 .b.off {
-  background: var(--line-strong);
+  background: var(--lane);
 }
 
 .l {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
 }
 
 .now .l {
+  font-weight: 700;
   color: var(--ink);
-  font-weight: 800;
 }
 </style>

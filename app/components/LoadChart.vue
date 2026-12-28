@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /* Charge : kilomètres par semaine sur 8 semaines, avec alerte si la hausse est trop rapide. */
-import { TriangleAlert, TrendingUp, TrendingDown } from 'lucide-vue-next'
+import { TriangleAlert } from 'lucide-vue-next'
 
 const { weeks, ramp } = useFitness()
 const max = computed(() => Math.max(...weeks.value.map((w) => w.km), 1))
@@ -8,18 +8,15 @@ const any = computed(() => weeks.value.some((w) => w.km > 0))
 </script>
 
 <template>
-  <section v-if="any" class="card card--pad load" aria-labelledby="load-title">
+  <section v-if="any" class="load" aria-labelledby="load-title">
     <div class="section-head">
-      <h2 id="load-title" class="eyebrow">Charge · km par semaine</h2>
-      <span v-if="ramp" class="trend" :class="{ high: ramp.high }">
-        <component :is="ramp.pct >= 0 ? TrendingUp : TrendingDown" :size="14" aria-hidden="true" />
-        {{ ramp.pct > 0 ? '+' : '' }}{{ ramp.pct }} %
-      </span>
+      <h2 id="load-title" class="eyebrow">Kilomètres par semaine</h2>
+      <span v-if="ramp" class="label">{{ ramp.pct > 0 ? '+' : '' }}{{ ramp.pct }} % sur 7 jours</span>
     </div>
     <ol class="bars">
       <li v-for="(w, i) in weeks" :key="w.from" :style="{ '--i': i }" :aria-label="`Semaine du ${w.label} : ${formatKm(w.km)} km`">
         <span class="v">{{ w.km ? Math.round(w.km) : '' }}</span>
-        <span class="b" :class="{ now: w.current, off: !w.km }" :style="{ height: `${w.km ? Math.max((w.km / max) * 100, 8) : 4}%` }" />
+        <span class="b" :class="{ now: w.current, off: !w.km }" :style="{ '--h': w.km ? Math.max(w.km / max, 0.08) : 0.04 }" />
         <span class="l">{{ w.label }}</span>
       </li>
     </ol>
@@ -40,28 +37,11 @@ const any = computed(() => weeks.value.some((w) => w.km > 0))
   gap: 14px;
 }
 
-.trend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 15%, transparent);
-}
-
-.trend.high {
-  color: var(--ko);
-  background: color-mix(in srgb, var(--ko) 15%, transparent);
-}
-
 .bars {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 6px;
-  height: 130px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  height: 140px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -70,55 +50,49 @@ const any = computed(() => weeks.value.some((w) => w.km > 0))
 .bars li {
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 6px;
   height: 100%;
   min-width: 0;
+  text-align: center;
 }
 
 .v {
-  font-size: 11px;
+  font-family: var(--font-display);
+  font-size: 18px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
 }
 
 .b {
-  width: 100%;
-  max-width: 30px;
-  border-radius: calc(var(--r-ctrl) / 2 + 2px) calc(var(--r-ctrl) / 2 + 2px) 2px 2px;
-  background: linear-gradient(180deg, var(--type-long), color-mix(in srgb, var(--type-long) 25%, transparent));
+  flex-shrink: 0;
+  height: calc((100% - 56px) * var(--h));
+  background: var(--calm-2);
   transform-origin: bottom;
-  animation: grow 0.7s var(--ease-spring) backwards;
-  animation-delay: calc(150ms + var(--i) * 50ms);
+  animation: grow 0.5s var(--ease-out) backwards;
+  animation-delay: calc(80ms + var(--i) * 35ms);
 }
 
 .b.now {
-  background: var(--primary);
-  box-shadow: 0 0 18px -4px var(--primary-solid);
+  background: var(--ink);
 }
 
 .b.off {
-  background: var(--line-strong);
+  background: var(--lane);
 }
 
 .l {
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
 }
 
 .alert {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
-  padding: 12px;
-  border-radius: var(--r-ctrl);
-  font-size: 14px;
-  color: var(--ink-2);
-  background: color-mix(in srgb, var(--ko) 12%, transparent);
+  padding: 14px 16px;
+  border: 2px solid var(--ko);
+  border-radius: var(--r-card);
 }
 
 .alert svg {

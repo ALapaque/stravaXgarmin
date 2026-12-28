@@ -54,7 +54,7 @@ const notifHint = computed(() => {
           <ToggleSwitch v-model="settings.notify.kinds[id]" :label="k.label" />
         </div>
       </div>
-      <p class="fine">Toutes les notifications restent aussi dans la cloche, en haut d’Aujourd’hui.</p>
+      <p class="fine">Tu les retrouves toutes dans Réglages, « Notifications reçues ».</p>
     </div>
   </div>
 </template>

@@ -1,28 +1,19 @@
 <script setup lang="ts">
 /*
- * Prévu ↔ réalisé d'une course reliée à une séance : en tête le résultat (« 5 efforts sur 8 ») et l'issue ;
+ * Prévu ↔ réalisé d'une course reliée à une séance : en tête la séance et son résultat ;
  * puis chaque étape, prévu → fait. Les répétitions sont regroupées (« 8 × 400 m, récup 1 min ») avec une
  * pastille par effort (son temps, « fait », entamé ou pas fait en hachures) et le détail à déplier.
  * Une étape dont les chiffres ne viennent pas des tours de la montre (exact faux) n'affiche que « fait ».
  * Regroupement : shared/utils/runchart.ts (groupSteps, stepDone).
  */
-import { Check, ChevronDown, CircleCheckBig, CircleDotDashed, CircleX } from 'lucide-vue-next'
+import { Check, ChevronDown } from 'lucide-vue-next'
 import type { Outcome, PlanComparison, StepResult } from '#shared/utils/compliance'
 import type { PlanSession } from '#shared/utils/model'
 import type { PlanStep } from '#shared/utils/workout'
 
 const props = defineProps<{ session: PlanSession; steps: PlanStep[]; result: PlanComparison | null; outcome: Outcome | null }>()
 
-const KIND_COLORS: Record<string, string> = {
-  warmup: 'var(--info)',
-  cooldown: 'var(--info)',
-  interval: 'var(--accent-text)',
-  recovery: 'var(--ok)',
-  rest: 'var(--muted)',
-  other: 'var(--type-long)',
-}
-const ICONS = { done: CircleCheckBig, short: CircleDotDashed, failed: CircleX }
-const TONES = { done: 'var(--ok)', short: 'var(--accent-text)', failed: 'var(--ko)' }
+const KIND_COLORS = LAP_KIND_COLORS
 
 const results = computed(() => props.result?.steps ?? [])
 const rows = computed(() => groupSteps(props.steps, results.value))
@@ -40,30 +31,12 @@ const open = ref<Record<number, boolean>>({})
 const state = (r: StepResult) => (r.done ? 'done' : r.fraction > 0 ? 'partial' : 'missed')
 const effortText = (r: StepResult) => (r.done && r.exact && r.actual ? clock(r.actual.sec) : '')
 const effortLabel = (label: string, r: StepResult) => `${label} : ${stepDone(r)}`
-
-const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.result.doneReps ?? 0, of: props.result.plannedReps ?? 0 } : null))
 </script>
 
 <template>
-  <section class="card card--pad pd" aria-labelledby="pd-title">
-    <div class="section-head">
-      <h2 id="pd-title" class="eyebrow">Prévu <span aria-hidden="true">↔</span><span class="sr-only">et</span> réalisé</h2>
-      <span v-if="session.provider" class="provider">{{ session.provider }}</span>
-    </div>
-
-    <div class="pd-head">
-      <div class="pd-plan">
-        <p class="h2">{{ session.title }}</p>
-        <p v-if="steps.length" class="label">{{ stepsSummary(steps) }}</p>
-      </div>
-      <div class="pd-result">
-        <p v-if="reps" class="big"><span class="num">{{ reps.done }}</span> <span class="of">effort{{ reps.done > 1 ? 's' : '' }} sur {{ reps.of }}</span></p>
-        <p v-else-if="result" class="big big--text">{{ result.summary }}</p>
-        <span v-if="outcome" class="outcome" :style="{ '--tone': TONES[outcome] }">
-          <component :is="ICONS[outcome]" :size="16" aria-hidden="true" />{{ OUTCOME_LABELS[outcome] }}
-        </span>
-      </div>
-    </div>
+  <section class="pd" aria-label="Prévu et réalisé, étape par étape">
+    <p class="sum">{{ steps.length ? stepsSummary(steps) : session.title }}</p>
+    <p v-if="result" class="label">{{ result.summary }}<template v-if="outcome">. Séance {{ OUTCOME_LABELS[outcome].toLowerCase() }}.</template></p>
 
     <p v-if="!results.length" class="fine">Pas de tours sur cette course : impossible de comparer étape par étape.</p>
 
@@ -136,75 +109,9 @@ const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.resu
   gap: 16px;
 }
 
-.pd .section-head {
-  margin-top: 0;
-}
-
-.provider {
-  padding: 3px 8px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-2);
-}
-
-.pd-head {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.pd-plan {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.pd-result {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 12px 14px;
-  border-radius: var(--r-ctrl);
-  background: var(--surface-2);
-}
-
-.big {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0;
-}
-
-.big .num {
-  font-size: 40px;
-}
-
-.of {
-  font-weight: 700;
-  color: var(--ink-2);
-}
-
-.big--text {
-  font-family: var(--font-display);
-  font-weight: var(--title-weight);
-  font-size: 20px;
-}
-
-.outcome {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 14%, transparent);
+.sum {
+  margin: 0 0 -12px;
+  font-weight: 600;
 }
 
 .steps,
@@ -237,7 +144,6 @@ const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.resu
   width: 4px;
   align-self: stretch;
   min-height: 34px;
-  border-radius: var(--r-pill);
   background: var(--c);
 }
 
@@ -250,7 +156,7 @@ const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.resu
 }
 
 .st-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .st-plan {
@@ -260,7 +166,7 @@ const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.resu
 
 .st-done {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 15px;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -286,7 +192,7 @@ const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.resu
 /* ── Pastilles d'efforts ── */
 .pills {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
   gap: 6px;
   margin-top: 6px;
 }
@@ -296,18 +202,18 @@ const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.resu
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 46px;
+  height: 52px;
   padding: 0 8px;
   border-radius: var(--r-ctrl);
-  border: 1px solid color-mix(in srgb, var(--accent-text) 45%, transparent);
-  background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+  border: 1px solid transparent;
+  background: var(--surface-2);
   animation: pop 0.45s var(--ease-spring) backwards;
   animation-delay: calc(250ms + var(--k) * 40ms);
 }
 
 .pill-n {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -332,7 +238,7 @@ const reps = computed(() => (props.result?.basis === 'reps' ? { done: props.resu
 }
 
 .pill.partial .pill-v {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 

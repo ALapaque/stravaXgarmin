@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /*
- * Progression : « suis-je régulier ? est-ce que je progresse ? est-ce que je risque de me blesser ? ». Rubriques :
- * - Régularité (par défaut) : plan suivi sur 8 semaines, semaine par semaine, série en cours, charge, bilan ;
- *   sans plan connu, les courses par semaine ;
+ * Progression : « suis-je régulier ? est-ce que je progresse ? est-ce que je risque de me blesser ? ».
+ * L'écran d'accueil répond en trois blocs (plan suivi, kilomètres, forme) ; le détail est à un toucher :
  * - Forme : forme Garmin et objectif ; sans Garmin, l'estimation du niveau par l'IA en repli ;
  * - Records : meilleurs temps, puis compétitions ;
- * - Matériel : chaussures et seuil d'usure.
+ * - Chaussures : kilométrage et seuil d'usure.
  * Règles : shared/utils/progress.ts (plan suivi, série, courses par semaine, compétitions).
  */
-import { CalendarDays, CalendarCheck, ChevronRight, Flame, Medal, Sparkles, Trophy } from 'lucide-vue-next'
+import { ChevronRight } from 'lucide-vue-next'
+import { NuxtLink } from '#components'
 import { legacyRedirect, PROGRESSION_DEFAULT } from '#shared/utils/nav'
 import { hasPlan, planFollowed, planWeekOk, raceList, runsPerWeek, runsWeekOk, streak, RUNS_PER_WEEK } from '#shared/utils/progress'
 import { defaultBilanWeek } from '#shared/utils/bilan'
@@ -28,16 +28,16 @@ const { sorted } = useActivities()
 const { accounts } = useAccounts()
 const { active: demo } = useDemo()
 const { bests, fromGarmin } = useRecords()
-const { shoes } = useFitness()
+const { shoes, forme, goalInfo } = useFitness()
 const { adherence } = usePlan()
 
-const { tab, direction } = useTab(['regularite', 'forme', 'records', 'materiel'] as const, PROGRESSION_DEFAULT as 'regularite')
-// Rubriques affichées sur la deuxième face de la barre du bas
+const { tab } = useTab(['regularite', 'forme', 'records', 'materiel'] as const, PROGRESSION_DEFAULT as 'regularite')
+// Rubriques, aussi reprises par la barre latérale sur ordinateur
 useSubnav('progression', 'Rubriques de Progression', [
-  { id: 'regularite', label: 'Régularité', icon: 'regularity' },
+  { id: 'regularite', label: 'Vue d’ensemble', icon: 'regularity' },
   { id: 'forme', label: 'Forme', icon: 'forme' },
   { id: 'records', label: 'Records', icon: 'records' },
-  { id: 'materiel', label: 'Matériel', icon: 'shoes' },
+  { id: 'materiel', label: 'Chaussures', icon: 'shoes' },
 ], tab)
 
 /* ───── Régularité ───── */
@@ -45,12 +45,6 @@ const withPlan = computed(() => hasPlan(adherence.value))
 const followed = computed(() => planFollowed(adherence.value))
 const runWeeks = computed(() => runsPerWeek(sorted.value, TODAY))
 const series = computed(() => (withPlan.value ? streak(adherence.value, planWeekOk) : streak(runWeeks.value, runsWeekOk)))
-/** Une case par semaine pour la frise de la série : remplie si la semaine compte */
-const seriesDots = computed(() =>
-  withPlan.value
-    ? adherence.value.map((w, i) => ({ from: w.from, ok: planWeekOk(w), current: i === adherence.value.length - 1 }))
-    : runWeeks.value.map((w) => ({ from: w.from, ok: runsWeekOk(w), current: w.current })),
-)
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
 const seriesText = computed(() => {
   const what = withPlan.value ? 'sans séance sautée' : `avec au moins ${RUNS_PER_WEEK} courses`
@@ -75,6 +69,21 @@ const bilanTitle = computed(() => (bilanFrom.value === mondayOf(TODAY) ? 'Cette 
 
 /* ───── Forme ───── */
 const garminForme = computed(() => accounts.value.garmin.connected || demo.value)
+/** Trois chiffres au plus sur l'écran d'accueil ; rien d'inventé quand la montre ne les donne pas */
+const formeStats = computed(() => {
+  const f = garminForme.value ? forme.value?.data : null
+  if (!f) return []
+  return [
+    f.vo2max ? { label: 'VO2max', value: String(f.vo2max).replace('.', ','), unit: '' } : null,
+    f.readiness ? { label: 'préparation', value: String(f.readiness.score), unit: '/100' } : null,
+    f.recoveryHours !== null ? { label: 'récupération', value: String(f.recoveryHours), unit: 'h' } : null,
+  ].filter((x) => x !== null)
+})
+const goalLine = computed(() => (goalInfo.value && !goalInfo.value.past ? `J-${goalInfo.value.days}` : ''))
+const recordLine = computed(() => {
+  const b = [...bests.value].reverse().find((x) => x.time)
+  return b?.time ? `${b.label} en ${formatDuration(b.time)}` : ''
+})
 
 /* ───── Records ───── */
 const shortDate = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'short', timeZone: 'Europe/Brussels' })
@@ -84,444 +93,218 @@ const races = computed(() => raceList(sorted.value))
 
 <template>
   <div class="stack stack--wide">
-    <AppHeader eyebrow="Régularité, forme et records" title="Progression" />
+    <template v-if="tab === 'regularite'">
+      <AppHeader title="Progression" />
+      <ConnectPrompt v-if="!sorted.length && !accounts.strava.connected && !demo" text="Ta régularité, tes records et ton bilan de la semaine apparaîtront ici une fois Strava connecté." />
 
-    <ConnectPrompt v-if="!sorted.length && !accounts.strava.connected && !demo" text="Ta régularité, tes records et ton bilan de la semaine apparaîtront ici une fois Strava connecté." />
-
-    <template v-else>
-    <Transition :name="`tab-${direction}`" mode="out-in">
-      <!-- ── Régularité ── -->
-      <div v-if="tab === 'regularite'" key="regularite" class="panel cols regularity">
+      <div v-else class="cols regularity">
         <div class="col">
-          <!-- Plan suivi, en grand -->
-          <section v-if="withPlan" class="card hero" aria-labelledby="followed-title">
-            <p id="followed-title" class="eyebrow"><CalendarCheck :size="13" aria-hidden="true" /> Plan suivi · 8 semaines</p>
-            <p class="big">
-              <span class="num ink-grad"><CountUp :value="followed.pct ?? 0" :delay="120" /></span><span class="pct">%</span>
-            </p>
-            <p class="lead hero-lead">
-              {{ plural(followed.done, 'séance faite', 'séances faites') }} en entier sur {{ followed.planned }} prévues.
-              <template v-if="followed.short || followed.failed"> Avec les séances écourtées ou ratées, tu en as couru {{ followed.done + followed.short + followed.failed }}.</template>
-            </p>
-            <!-- La même répartition, en une barre -->
-            <div class="meter" aria-hidden="true">
-              <span v-if="followed.done" class="m m--done" :style="{ flexGrow: followed.done }" />
-              <span v-if="followed.short" class="m m--short" :style="{ flexGrow: followed.short }" />
-              <span v-if="followed.failed" class="m m--failed" :style="{ flexGrow: followed.failed }" />
-              <span v-if="followed.skipped" class="m m--skipped" :style="{ flexGrow: followed.skipped }" />
+          <section v-if="withPlan" class="hero" aria-labelledby="followed-title">
+            <p class="num big">{{ followed.pct ?? 0 }}<span>%</span></p>
+            <div>
+              <h2 id="followed-title" class="hero-t">Plan suivi</h2>
+              <p class="label">{{ plural(followed.done, 'séance', 'séances') }} sur {{ followed.planned }}, en 8 semaines</p>
             </div>
           </section>
-
-          <!-- Sans plan : les courses par semaine, et comment faire apparaître le plan -->
-          <section v-else class="card hero" aria-labelledby="noplan-title">
-            <p id="noplan-title" class="eyebrow"><CalendarCheck :size="13" aria-hidden="true" /> Régularité · 8 semaines</p>
-            <p class="big">
-              <span class="num ink-grad"><CountUp :value="runWeeks.reduce((s, w) => s + w.runs, 0)" :delay="120" /></span><span class="pct unit">courses</span>
-            </p>
-            <p class="lead hero-lead">Ton plan n’est pas encore là, alors on compte tes courses semaine par semaine.</p>
-            <NuxtLink :to="hasPlanSource ? '/journal?onglet=a-venir' : '/connexion/garmin'" class="row plan-hint">
-              <span class="tile" style="--tile: var(--accent-text)" aria-hidden="true"><CalendarDays :size="20" /></span>
-              <span class="row__main">
-                <span class="title">{{ hasPlanSource ? 'Fais apparaître ton plan' : 'Connecte Garmin' }}</span>
-                <span class="label hint">{{ hasPlanSource ? 'Exporte tes séances Kiprun vers ton calendrier Garmin' : 'Tes séances Kiprun passent par ton calendrier Garmin' }}</span>
-              </span>
-              <ChevronRight :size="18" aria-hidden="true" />
-            </NuxtLink>
+          <section v-else class="hero" aria-labelledby="noplan-title">
+            <p class="num big">{{ runWeeks.reduce((s, w) => s + w.runs, 0) }}</p>
+            <div>
+              <h2 id="noplan-title" class="hero-t">{{ runWeeks.reduce((s, w) => s + w.runs, 0) > 1 ? 'courses' : 'course' }}</h2>
+              <p class="label">en 8 semaines</p>
+            </div>
           </section>
 
           <AdherenceChart v-if="withPlan" :weeks="adherence" />
-          <RunsWeekChart v-else :weeks="runWeeks" />
-        </div>
-
-        <div class="col">
-          <!-- Série en cours -->
-          <section class="card card--pad streak" aria-labelledby="streak-title">
-            <div class="section-head">
-              <h2 id="streak-title" class="eyebrow"><Flame :size="13" aria-hidden="true" /> Série en cours</h2>
-            </div>
-            <div class="streak-main">
-              <span v-if="series.weeks" class="num streak-n">{{ series.weeks }}</span>
-              <p class="streak-text" :class="{ alone: !series.weeks }">{{ seriesText }}</p>
-            </div>
-            <ol class="dots" aria-hidden="true">
-              <li v-for="d in seriesDots" :key="d.from" class="dot" :class="{ ok: d.ok, now: d.current }" />
-            </ol>
-            <p v-if="seriesHint" class="fine">{{ seriesHint }}</p>
-          </section>
-
-          <LoadChart />
-
-          <!-- Bilan de la semaine -->
-          <NuxtLink :to="`/bilan?semaine=${bilanFrom}`" class="card bilan-link">
-            <span class="tile" style="--tile: var(--info)" aria-hidden="true"><Sparkles :size="22" /></span>
-            <span class="row__main">
-              <span class="eyebrow">Bilan de la semaine</span>
-              <span class="title">{{ bilanTitle }}</span>
-              <span class="hint">{{ bilanRuns.length ? `${formatKm(bilanRuns.reduce((s, a) => s + a.distanceKm, 0))} km · ${plural(bilanRuns.length, 'course', 'courses')} · plan suivi et lecture par l’IA` : 'Chiffres, plan suivi et lecture par l’IA' }}</span>
-            </span>
-            <ChevronRight class="go" :size="20" aria-hidden="true" />
-          </NuxtLink>
-        </div>
-      </div>
-
-      <!-- ── Forme ── -->
-      <div v-else-if="tab === 'forme'" key="forme" class="panel cols">
-        <GoalCard class="span-all" />
-        <template v-if="garminForme">
-          <FormePanel class="span-all" />
-        </template>
-        <template v-else>
-          <NuxtLink to="/connexion/garmin" class="card card--pad lead hint-card span-all">
-            Garmin non connecté : estimation par l’IA. Connecte Garmin pour voir ta VO2max, ton statut d’entraînement, ta récupération et tes temps prédits par ta montre.
-          </NuxtLink>
-          <LevelEstimate class="span-all" />
-        </template>
-        <!-- En démo (Garmin fictif), le repli reste visible, replié -->
-        <details v-if="demo" class="card fallback span-all">
-          <summary class="row">
-            <span class="tile" style="--tile: var(--accent-text)" aria-hidden="true"><Sparkles :size="20" /></span>
-            <span class="row__main">
-              <span class="title">Sans Garmin : estimation par l’IA</span>
-              <span class="hint">Ce que cette rubrique montre quand Garmin n’est pas connecté</span>
-            </span>
-            <ChevronRight class="chev" :size="18" aria-hidden="true" />
-          </summary>
-          <div class="fallback-in">
-            <LevelEstimate />
-          </div>
-        </details>
-      </div>
-
-      <!-- ── Records ── -->
-      <div v-else-if="tab === 'records'" key="records" class="panel cols">
-        <div class="col">
-          <div class="section-head">
-            <h2 class="h2">Tes records</h2>
-            <span v-if="fromGarmin" class="label">via Garmin</span>
-          </div>
-          <div class="card list">
-            <component
-              :is="b.activity ? 'NuxtLink' : 'div'"
-              v-for="b in bests"
-              :key="b.key"
-              :to="b.activity ? `/activites/${b.activity.id}` : undefined"
-              class="row"
-            >
-              <span class="tile" :style="{ '--tile': b.time ? 'var(--ok)' : 'var(--muted)' }" aria-hidden="true"><Trophy :size="22" /></span>
-              <span class="row__main">
-                <span class="title">{{ b.label }}</span>
-                <span class="label">{{ b.time ? [b.activity ? displayTitle(b.activity).title : b.name, b.date ? shortDate.format(new Date(b.date)) : ''].filter(Boolean).join(' · ') : 'Pas encore couru' }}</span>
-              </span>
-              <span class="num pr">{{ b.time ? formatDuration(b.time) : '–' }}</span>
-            </component>
-          </div>
-        </div>
-        <div class="col">
-          <div class="section-head">
-            <h2 class="h2">Compétitions</h2>
-            <span v-if="races.length" class="label">{{ plural(races.length, 'course', 'courses') }}</span>
-          </div>
-          <ol v-if="races.length" class="card list races">
-            <li v-for="r in races" :key="r.id">
-              <NuxtLink :to="`/activites/${r.id}`" class="row race">
-                <span class="tile" style="--tile: var(--type-race)" aria-hidden="true"><Medal :size="22" /></span>
-                <span class="row__main">
-                  <span class="title">{{ r.title }}</span>
-                  <span class="label">{{ longDate.format(new Date(`${r.date}T12:00:00Z`)) }} · {{ formatKm(r.distanceKm) }} km</span>
-                </span>
-                <span class="race-nums">
-                  <span class="num pr">{{ formatDuration(r.durationSec) }}</span>
-                  <span class="label">{{ r.pace }} /km</span>
-                </span>
+          <template v-else>
+            <RunsWeekChart :weeks="runWeeks" />
+            <div class="lines">
+              <NuxtLink :to="hasPlanSource ? '/journal?onglet=a-venir' : '/connexion/garmin'" class="line-row">
+                {{ hasPlanSource ? 'Fais apparaître ton plan' : 'Connecte Garmin pour voir ton plan' }}<ChevronRight :size="20" aria-hidden="true" />
               </NuxtLink>
-            </li>
-          </ol>
-          <div v-else class="card card--pad empty">
-            <span class="tile" style="--tile: var(--type-race)" aria-hidden="true"><Medal :size="22" /></span>
-            <p class="lead">Aucune compétition pour l’instant. Choisis le type « Course » sur Strava, ou commence son titre par « [RACE] » : elle apparaîtra ici avec son temps et son allure.</p>
-          </div>
+            </div>
+          </template>
+
+          <p class="streak"><strong v-if="series.weeks">{{ series.weeks }}</strong>{{ series.weeks ? ' ' : '' }}{{ seriesText }}<template v-if="seriesText.at(-1) !== '.'">.</template> <span class="muted">{{ seriesHint }}</span></p>
+        </div>
+
+        <div class="col">
+          <LoadChart />
+          <dl v-if="formeStats.length" class="stats">
+            <div v-for="f in formeStats" :key="f.label">
+              <dt>{{ f.label }}</dt>
+              <dd class="num">{{ f.value }}<span>{{ f.unit }}</span></dd>
+            </div>
+          </dl>
+          <nav class="lines" aria-label="Le détail">
+            <NuxtLink :to="`/bilan?semaine=${bilanFrom}`" class="line-row">Bilan<span class="val">{{ bilanTitle }}<ChevronRight :size="20" aria-hidden="true" /></span></NuxtLink>
+            <NuxtLink to="/progression?onglet=forme" class="line-row">Forme et objectif<span class="val">{{ goalLine }}<ChevronRight :size="20" aria-hidden="true" /></span></NuxtLink>
+            <NuxtLink to="/progression?onglet=records" class="line-row">Records<span class="val">{{ recordLine }}<ChevronRight :size="20" aria-hidden="true" /></span></NuxtLink>
+            <NuxtLink to="/progression?onglet=materiel" class="line-row">Chaussures<span class="val">{{ shoes.length ? plural(shoes.length, 'paire', 'paires') : '' }}<ChevronRight :size="20" aria-hidden="true" /></span></NuxtLink>
+          </nav>
         </div>
       </div>
+    </template>
 
-      <!-- ── Matériel ── -->
-      <div v-else key="materiel" class="panel panel--narrow">
-        <ShoeList />
-        <p v-if="!shoes.length" class="card card--pad lead">
-          Aucune paire trouvée dans tes courses. Associe tes chaussures à tes activités dans Strava : leur kilométrage et leur usure s’afficheront ici.
-        </p>
-      </div>
-    </Transition>
+    <template v-else>
+      <BackLink to="/progression" label="Progression" />
+
+      <template v-if="tab === 'forme'">
+        <h1 class="h1 h1--xl">Forme</h1>
+        <div class="cols">
+          <GoalCard class="span-all" />
+          <FormePanel v-if="garminForme" class="span-all" />
+          <template v-else>
+            <p class="lead span-all">Garmin n’est pas connecté : ton niveau est estimé par l’IA. <NuxtLink to="/connexion/garmin" class="link">Connecter Garmin</NuxtLink></p>
+            <LevelEstimate class="span-all" />
+          </template>
+          <!-- En démo (Garmin fictif), le repli reste visible, replié -->
+          <div v-if="demo" class="lines span-all">
+            <AppFold title="Sans Garmin : estimation par l’IA"><LevelEstimate /></AppFold>
+          </div>
+        </div>
+      </template>
+
+      <template v-else-if="tab === 'records'">
+        <h1 class="h1 h1--xl">Records</h1>
+        <div class="cols">
+          <section class="col" aria-labelledby="best-title">
+            <h2 id="best-title" class="eyebrow">Meilleurs temps</h2>
+            <div class="lines">
+              <component :is="b.activity ? NuxtLink : 'div'" v-for="b in bests" :key="b.key" :to="b.activity ? `/activites/${b.activity.id}` : undefined" class="line-row pr-row">
+                <span class="main">
+                  <span>{{ b.label }}</span>
+                  <span class="hint">{{ b.time ? [b.activity ? displayTitle(b.activity).title : b.name, b.date ? shortDate.format(new Date(b.date)) : ''].filter(Boolean).join(', ') : 'Pas encore couru' }}</span>
+                </span>
+                <span class="num pr">{{ b.time ? formatDuration(b.time) : '–' }}</span>
+              </component>
+            </div>
+            <p v-if="fromGarmin" class="fine">Lus chez Garmin.</p>
+          </section>
+          <section class="col" aria-labelledby="race-title">
+            <h2 id="race-title" class="eyebrow">Compétitions</h2>
+            <ol v-if="races.length" class="lines">
+              <li v-for="r in races" :key="r.id">
+                <NuxtLink :to="`/activites/${r.id}`" class="line-row pr-row">
+                  <span class="main">
+                    <span>{{ r.title }}</span>
+                    <span class="hint">{{ longDate.format(new Date(`${r.date}T12:00:00Z`)) }}, {{ formatKm(r.distanceKm) }} km à {{ r.pace }} /km</span>
+                  </span>
+                  <span class="num pr">{{ formatDuration(r.durationSec) }}</span>
+                </NuxtLink>
+              </li>
+            </ol>
+            <p v-else class="lead">Aucune compétition pour l’instant. Choisis le type « Course » sur Strava, ou commence son titre par « [RACE] » : elle apparaîtra ici.</p>
+          </section>
+        </div>
+      </template>
+
+      <template v-else>
+        <h1 class="h1 h1--xl">Chaussures</h1>
+        <div class="narrow">
+          <ShoeList />
+          <p v-if="!shoes.length" class="lead">Aucune paire trouvée dans tes courses. Associe tes chaussures à tes activités dans Strava : leur kilométrage et leur usure s’afficheront ici.</p>
+        </div>
+      </template>
     </template>
   </div>
 </template>
 
 <style scoped>
-.hint {
-  font-size: 14px;
-  color: var(--muted);
+.col {
+  gap: 28px;
 }
 
-/* ── Plan suivi ── */
-.hero {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 22px 20px 20px;
-  overflow: hidden;
-}
-
-/* Halo discret derrière le grand chiffre */
-.hero::after {
-  content: '';
-  position: absolute;
-  top: -40%;
-  right: -20%;
-  width: 70%;
-  aspect-ratio: 1;
-  background: var(--glow-a);
-  opacity: 0.22;
-  pointer-events: none;
-}
-
-.hero .eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.big {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  margin: 2px 0 0;
-  line-height: 0.95;
-}
-
-.big .num {
-  font-size: 88px;
-  letter-spacing: var(--tracking-display);
-}
-
-.pct {
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  font-size: 34px;
-  color: var(--ink-2);
-}
-
-.pct.unit {
-  font-size: 22px;
-  margin-left: 6px;
-}
-
-.hero-lead {
-  position: relative;
-  z-index: 1;
-  margin: 6px 0 4px;
-  font-size: 15px;
-  max-width: 44ch;
-}
-
-.meter {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  gap: 2px;
-  height: 10px;
-  margin-top: 8px;
-  border-radius: var(--r-pill);
-  overflow: hidden;
-  transform-origin: left;
-  animation: grow-x 0.9s var(--ease-spring) 0.25s backwards;
-}
-
-@keyframes grow-x {
-  from {
-    transform: scaleX(0);
+@media (min-width: 720px) {
+  .cols {
+    column-gap: 48px;
   }
 }
 
-.m {
-  flex-basis: 0;
-}
-
-.m--done {
-  background: var(--ok);
-}
-
-.m--short {
-  background: repeating-linear-gradient(135deg, var(--accent-text) 0 3px, color-mix(in srgb, var(--accent-text) 45%, transparent) 3px 6px);
-}
-
-.m--failed {
-  background: var(--ko);
-}
-
-.m--skipped {
-  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 1px, transparent 1px 5px);
-  box-shadow: inset 0 0 0 1.5px var(--muted);
-}
-
-.plan-hint {
-  position: relative;
-  z-index: 1;
-  margin-top: 8px;
-  padding: 12px;
-  min-height: 0;
-  border-radius: var(--r-ctrl);
-  background: var(--surface-2);
-}
-
-/* ── Série ── */
-.streak {
+.hero {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.streak .eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.streak-main {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.streak-n {
-  font-size: 56px;
-  line-height: 1;
-  letter-spacing: var(--tracking-display);
-}
-
-.streak-text {
-  margin: 0;
-  font-weight: 700;
-  font-size: 17px;
-  line-height: 1.3;
-  color: var(--ink);
-}
-
-.streak-text.alone {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--ink-2);
-}
-
-.dots {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dot {
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--line-strong);
-  animation: rise 0.4s var(--ease-out) backwards;
-}
-
-.dot.ok {
-  background: var(--primary);
-}
-
-.dot.now:not(.ok) {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--line-strong);
-}
-
-/* ── Bilan ── */
-.bilan-link {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-}
-
-.bilan-link .row__main {
-  gap: 3px;
-}
-
-.bilan-link .eyebrow {
-  color: var(--accent-text);
-}
-
-.go {
-  flex-shrink: 0;
-  color: var(--muted);
-}
-
-/* ── Forme ── */
-.hint-card {
-  display: block;
-  max-width: none;
-  font-size: 15px;
-}
-
-.fallback summary {
-  min-height: 72px;
-  list-style: none;
-  cursor: pointer;
-}
-
-.fallback .title {
-  white-space: normal;
-}
-
-.fallback summary::-webkit-details-marker {
-  display: none;
-}
-
-.chev {
-  flex-shrink: 0;
-  color: var(--muted);
-  transition: transform 0.25s var(--ease-out);
-}
-
-.fallback[open] .chev {
-  transform: rotate(90deg);
-}
-
-.fallback-in {
-  padding: 4px 16px 18px;
-}
-
-/* ── Records ── */
-.pr {
-  font-size: 20px;
-}
-
-.races {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.race-nums {
-  display: flex;
-  flex-direction: column;
+  margin-top: 12px;
   align-items: flex-end;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.empty {
-  display: flex;
-  align-items: flex-start;
   gap: 14px;
 }
 
-.empty .lead {
+.big {
   margin: 0;
+  font-size: 104px;
+  line-height: 0.78;
+}
+
+.big span {
+  font-size: 46px;
+}
+
+.hero-t {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.streak {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.stats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+}
+
+.stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.stats dt {
   font-size: 15px;
+  color: var(--muted);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 42px;
+}
+
+.stats dd span {
+  font-size: 22px;
+  color: var(--muted);
+}
+
+.pr-row {
+  min-height: 68px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.pr {
+  flex-shrink: 0;
+  font-size: 28px;
+}
+
+.narrow {
+  max-width: 640px;
 }
 </style>

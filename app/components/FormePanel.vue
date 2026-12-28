@@ -111,7 +111,7 @@ const has = computed(() => Boolean(f.value && (f.value.vo2max || f.value.status 
 .gauge {
   margin-top: auto;
   height: 6px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   background: var(--line-strong);
   overflow: hidden;
 }

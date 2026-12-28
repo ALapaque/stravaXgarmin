@@ -4,7 +4,6 @@
  * ni records : une marche ne compte pas dans les chiffres de course (shared/utils/walks.ts).
  * Ouverte par son adresse, elle attend l'état gardé puis la synchro, comme la page d'une course.
  */
-import { Heart, Mountain } from 'lucide-vue-next'
 import { WALK_LABELS, walkSpeed } from '#shared/utils/walks'
 
 const route = useRoute()
@@ -55,69 +54,48 @@ onMounted(() => (back.value = backTarget(window.history.state?.back)))
 </script>
 
 <template>
-  <div class="stack stack--wide outing" :style="{ '--c': WALK_COLOR }">
+  <div class="stack stack--wide outing">
     <RunPending v-if="!a" :state="missing ? 'missing' : 'loading'" noun="marche" />
     <template v-else>
       <div class="topbar">
         <BackLink :to="back.to" :label="back.label" />
-        <a v-if="stravaUrl" :href="stravaUrl" target="_blank" rel="noopener" class="card icon-btn" aria-label="Voir sur Strava (nouvel onglet)">
+        <a v-if="stravaUrl" :href="stravaUrl" target="_blank" rel="noopener" class="icon-btn" aria-label="Voir sur Strava (nouvel onglet)">
           <BrandMark brand="strava" :size="22" />
         </a>
       </div>
 
-      <div class="cols-2">
-        <div class="stack side">
-          <section class="card hero">
-            <div v-if="hasMap" class="map">
-              <ClientOnly>
-                <RouteMap :activity="a" />
-                <template #fallback><RouteTrace :activity="a" :width="1.6" :delay="200" /></template>
-              </ClientOnly>
-            </div>
-            <div class="hero-text">
-              <p class="eyebrow kind">{{ WALK_LABELS[a.walk] }}</p>
-              <h1 class="h1">{{ a.stravaName }}</h1>
-              <p class="label">{{ dateLine }}</p>
-            </div>
-          </section>
-
-          <dl class="kpis">
-            <div class="card kpi">
-              <dt class="eyebrow">Distance</dt>
-              <dd class="num">{{ formatKm(a.distanceKm) }}<span class="unit">km</span></dd>
-            </div>
-            <div class="card kpi">
-              <dt class="eyebrow">Durée</dt>
-              <dd class="num">{{ formatDuration(a.durationSec) }}</dd>
-            </div>
-            <div class="card kpi">
-              <dt class="eyebrow">Vitesse</dt>
-              <dd class="num">{{ walkSpeed(a) }}<span class="unit">km/h</span></dd>
-            </div>
-            <div v-if="!a.indoor" class="card kpi">
-              <dt class="eyebrow"><Mountain :size="12" aria-hidden="true" /> Dénivelé</dt>
-              <dd class="num">{{ a.elevationM }}<span class="unit">m</span></dd>
-            </div>
-            <div v-if="a.avgHr" class="card kpi" :class="{ 'kpi--span': !a.indoor }">
-              <dt class="eyebrow"><Heart :size="12" aria-hidden="true" /> Cardio</dt>
-              <dd class="num">{{ a.avgHr }}<span class="unit">bpm moy.</span><span v-if="a.maxHr" class="unit">· max {{ a.maxHr }}</span></dd>
-            </div>
-          </dl>
+      <div class="side">
+        <div v-if="hasMap" class="map">
+          <ClientOnly>
+            <RouteMap :activity="a" />
+            <template #fallback><RouteTrace :activity="a" :width="1.6" :delay="200" /></template>
+          </ClientOnly>
         </div>
+        <header>
+          <p class="kind"><span class="swatch" :style="{ '--c': WALK_COLOR }" aria-hidden="true" />{{ WALK_LABELS[a.walk] }}</p>
+          <h1 class="name">{{ a.stravaName }}</h1>
+          <p class="label">{{ dateLine }}</p>
+        </header>
+        <dl class="nums">
+          <div><dt>km</dt><dd class="num">{{ formatKm(a.distanceKm) }}</dd></div>
+          <div><dt>durée</dt><dd class="num">{{ formatDuration(a.durationSec) }}</dd></div>
+          <div><dt>km/h</dt><dd class="num">{{ walkSpeed(a) }}</dd></div>
+          <div v-if="a.avgHr"><dt>bpm</dt><dd class="num">{{ a.avgHr }}</dd></div>
+          <div v-if="!a.indoor"><dt>m de dénivelé</dt><dd class="num">{{ a.elevationM }}</dd></div>
+        </dl>
+      </div>
 
-        <div class="stack side">
-          <CardioPanel :stream="stream" :state="cardioState" :zones="zones.pick(a)" noun="marche" settings-to="/reglages/coureur" :avg-hr="a.avgHr || null" :peak-hr="a.maxHr || null" @retry="loadStream" />
-          <p class="fine">Tes marches ne comptent pas dans tes chiffres de course : ni kilomètres, ni allure, ni records.</p>
-        </div>
+      <div class="side">
+        <CardioPanel :stream="stream" :state="cardioState" :zones="zones.pick(a)" noun="marche" settings-to="/reglages/coureur" :avg-hr="a.avgHr || null" :peak-hr="a.maxHr || null" @retry="loadStream" />
+        <p class="fine">Tes marches ne comptent pas dans tes chiffres de course : ni kilomètres, ni allure, ni records.</p>
       </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.outing,
-.side {
-  gap: 14px;
+.outing {
+  gap: 24px;
 }
 
 .topbar {
@@ -132,102 +110,78 @@ onMounted(() => (back.value = backTarget(window.history.state?.back)))
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--r-btn);
-}
-
-.icon-btn > * {
-  position: relative;
-  z-index: 1;
-}
-
-.cols-2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 14px;
 }
 
 .side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
   min-width: 0;
-}
-
-.hero {
-  overflow: hidden;
 }
 
 .map {
   position: relative;
-  aspect-ratio: 1 / 0.8;
-}
-
-.hero-text {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 18px;
-}
-
-.hero-text .h1 {
-  font-size: 28px;
-  overflow-wrap: anywhere;
+  aspect-ratio: 1 / 0.75;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--surface);
 }
 
 .kind {
-  color: var(--c);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
 }
 
-.kpis {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+.name {
+  margin: 6px 0 4px;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
   margin: 0;
 }
 
-.kpi {
+.nums > div {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  min-width: 0;
-  container-type: inline-size;
-}
-
-.kpi--span {
-  grid-column: 1 / -1;
-}
-
-.kpi dt {
-  display: inline-flex;
-  align-items: center;
+  flex-direction: column-reverse;
   gap: 5px;
 }
 
-.kpi dd {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  font-size: min(28px, 21cqi);
+.nums dt {
+  font-size: 15px;
+  color: var(--muted);
 }
 
-.unit {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--muted);
+.nums dd {
+  margin: 0;
+  font-size: clamp(34px, 10.2vw, 40px);
 }
 
 @media (min-width: 720px) and (max-width: 859px) {
   .outing {
-    max-width: 680px;
+    max-width: 640px;
   }
 }
 
 @media (min-width: 860px) {
-  .cols-2 {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: 24px;
+  .outing {
+    display: grid;
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+    align-items: start;
+    gap: 20px 56px;
+  }
+
+  .topbar {
+    grid-column: 1 / -1;
   }
 }
 </style>

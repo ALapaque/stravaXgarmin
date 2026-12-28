@@ -57,7 +57,6 @@ const ZONE_USE = [
   'Fractionné long, allure 10 km à semi',
   'Efforts courts et très durs, VMA',
 ]
-const BAR_MIX = [34, 50, 66, 82, 100]
 
 /* ───── Zones : celles de la montre, de Strava, ou calculées sur la FC max ───── */
 
@@ -135,7 +134,7 @@ const sourceLine = computed(() => {
             <NuxtLink v-if="pick.wanted === 'garmin' && pick.why === 'unlinked'" to="/connexion/garmin" class="link">Connecter Garmin</NuxtLink>
           </div>
           <ol v-if="zones.length" class="zones">
-            <li v-for="z in zones" :key="z.z" class="zone" :style="{ '--mix': `${BAR_MIX[z.z - 1]}%`, '--w': `${40 + z.z * 12}%`, '--k': 5 - z.z }">
+            <li v-for="z in zones" :key="z.z" class="zone" :style="{ '--c': `var(--calm-${z.z})`, '--w': `${40 + z.z * 12}%`, '--k': 5 - z.z }">
               <span class="z-k num" aria-hidden="true">Z{{ z.z }}</span>
               <span class="z-main">
                 <span class="z-head">
@@ -196,7 +195,7 @@ const sourceLine = computed(() => {
             <span class="tile" style="--tile: var(--accent-text)" aria-hidden="true"><Footprints :size="22" /></span>
             <span class="row__main">
               <span class="title">Seuil d’usure</span>
-              <span class="hint">Au-delà, une paire est signalée « à remplacer »</span>
+              <span class="hint">Au-delà, une paire est signalée « à remplacer »</span>
             </span>
             <span class="num km">{{ settings.shoeLimitKm }}<span class="unit">km</span></span>
           </div>
@@ -354,7 +353,7 @@ const sourceLine = computed(() => {
   border-radius: var(--r-ctrl);
   font-size: 14px;
   color: var(--ink);
-  background: color-mix(in srgb, var(--ko) var(--mix), transparent);
+  background: var(--surface-2);
 }
 
 .z-main {
@@ -394,7 +393,7 @@ const sourceLine = computed(() => {
   width: var(--w);
   height: 100%;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--ko) var(--mix), transparent);
+  background: var(--c);
   transform-origin: left;
   animation: grow-x 0.7s var(--ease-spring) backwards;
   animation-delay: calc(150ms + var(--k) * 60ms);

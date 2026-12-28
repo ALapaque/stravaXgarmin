@@ -231,8 +231,7 @@ const summary = computed(() => {
   right: 0.75px;
   bottom: 0;
   height: var(--h);
-  border-radius: calc(var(--r-ctrl) * 0.28) calc(var(--r-ctrl) * 0.28) 0 0;
-  background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 30%, transparent));
+  background: var(--c);
   transform-origin: bottom;
   animation: grow 0.65s var(--ease-spring) backwards;
   animation-delay: calc(160ms + var(--i) * 16ms);
@@ -251,10 +250,6 @@ const summary = computed(() => {
 
 .has-sel .bar:not(.sel) {
   opacity: 0.38;
-}
-
-.bar.sel .fill {
-  box-shadow: 0 0 18px -4px var(--c);
 }
 
 .bar.missed.sel .fill {
@@ -317,7 +312,7 @@ const summary = computed(() => {
 
 .axis {
   position: relative;
-  height: 14px;
+  height: 18px;
   margin-top: -2px;
 }
 
@@ -325,7 +320,7 @@ const summary = computed(() => {
   position: absolute;
   top: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -341,10 +336,7 @@ const summary = computed(() => {
   gap: 8px;
   min-height: 40px;
   margin: 2px 0 0;
-  padding: 8px 12px;
-  border-radius: var(--r-ctrl);
-  background: var(--surface-2);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.35;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -363,7 +355,7 @@ const summary = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -381,7 +373,6 @@ const summary = computed(() => {
   flex-shrink: 0;
   width: 10px;
   height: 10px;
-  border-radius: calc(var(--r-ctrl) * 0.2);
   background: var(--c);
 }
 
