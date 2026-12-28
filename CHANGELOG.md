@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.18.0](https://github.com/ALapaque/stravaXgarmin/compare/v1.17.0...v1.18.0) (2026-12-28)
+
+### Nouveautés
+
+* tes marches et tes randonnées apparaissent dans le Journal, avec leur page (carte, distance, vitesse, cardio), sans compter dans tes chiffres de course ([bab5e81](https://github.com/ALapaque/stravaXgarmin/commit/bab5e81319c6f0196ddce035b6e6e28dee2d099f))
+
 ## [1.17.0](https://github.com/ALapaque/stravaXgarmin/compare/v1.16.5...v1.17.0) (2026-11-25)
 
 ### Nouveautés
